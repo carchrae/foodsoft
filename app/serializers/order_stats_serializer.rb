@@ -14,13 +14,17 @@
 #   undelivered  a case was ordered but nobody received any: the supplier did
 #                not send it. Says nothing about filling, so it is kept apart.
 #
+# The page asks two things of an article: how often a case arrived (filled or
+# partly), and what share of the households that wanted some received some
+# (people / served; households with only tolerance on the line do not count).
+#
 # Orders where nobody received anything at all were cancelled and are left out.
 # Articles are grouped by their short name within a supplier (see short_name), as
 # catalogues relist articles under new ids, pack sizes and "UNAVAILABLE!" marks. The page does the bucketing (likely / sometimes / rarely), by the
 # share of the wanted units that members received.
 class OrderStatsSerializer
   PERIODS = [1, 3, 6, 12, 24].freeze
-  DEFAULT_PERIOD = 12
+  DEFAULT_PERIOD = 6
   # the same stretch of the calendar this many times further back, for comparison
   EARLIER = 2
 
@@ -36,7 +40,7 @@ class OrderStatsSerializer
 
   private
 
-  Line = Struct.new(:order_id, :supplier_id, :supplier, :day, :name, :unit, :case_size, :wanted, :units, :got, :households)
+  Line = Struct.new(:order_id, :supplier_id, :supplier, :day, :name, :unit, :case_size, :wanted, :units, :got, :households, :served)
 
   def suppliers_json
     lines(@from, @to).group_by(&:supplier_id).map do |supplier_id, rows|
@@ -74,7 +78,7 @@ class OrderStatsSerializer
       to: window[:to].to_date.iso8601,
       orders: rows.map(&:order_id).uniq.length,
       articles: rows.group_by { |r| short_name(r.name).upcase }.each_with_object({}) do |(key, article_rows), out|
-        out[key] = tally(article_rows).slice(:times, :filled, :partly)
+        out[key] = tally(article_rows).slice(:times, :filled, :partly, :people, :served)
       end,
     }.merge(tally(rows))
   end
@@ -126,11 +130,17 @@ class OrderStatsSerializer
     end
   end
 
-  # {times, filled, partly, missed, undelivered}; times leaves the undelivered lines out
+  # {times, filled, partly, missed, undelivered, people, served, people_arrived}; times
+  # leaves the undelivered lines out, and so do the people figures: households that wanted
+  # an amount, how many of them received some, and how many wanted it when a case arrived.
   def tally(rows)
     counts = Hash.new(0)
     rows.each { |r| counts[outcome(r)] += 1 }
+    counted = rows.reject { |r| outcome(r) == :undelivered }
     {
+      people: counted.sum(&:households),
+      served: counted.sum(&:served),
+      people_arrived: counted.select { |r| r.got > 0 }.sum(&:households),
       times: counts[:filled] + counts[:partly] + counts[:missed],
       filled: counts[:filled], partly: counts[:partly], missed: counts[:missed],
       undelivered: counts[:undelivered],
@@ -152,7 +162,8 @@ class OrderStatsSerializer
   # every wanted line of orders that ended in the window, cancelled orders removed
   def lines(from, to)
     results = 'LEFT JOIN (SELECT order_article_id, SUM(result) AS got, ' \
-              'SUM(CASE WHEN quantity > 0 THEN 1 ELSE 0 END) AS households ' \
+              'SUM(CASE WHEN quantity > 0 THEN 1 ELSE 0 END) AS households, ' \
+              'SUM(CASE WHEN quantity > 0 AND result > 0 THEN 1 ELSE 0 END) AS served ' \
               'FROM group_order_articles GROUP BY order_article_id) r ON r.order_article_id = order_articles.id'
     rows = OrderArticle.unscoped
       .joins('JOIN orders ON orders.id = order_articles.order_id')
@@ -167,8 +178,8 @@ class OrderStatsSerializer
              Arel.sql("to_char(COALESCE(orders.pickup, orders.ends::date), 'YYYY-MM-DD')"), Arel.sql('articles.name'), Arel.sql('articles.unit'),
              Arel.sql('COALESCE(article_prices.unit_quantity, articles.unit_quantity)'),
              Arel.sql('order_articles.quantity'), Arel.sql('COALESCE(order_articles.units_to_order, 0)'),
-             Arel.sql('COALESCE(r.got, 0)'), Arel.sql('COALESCE(r.households, 0)'))
-      .map { |r| Line.new(r[0], r[1], r[2], r[3].to_s, r[4], r[5], r[6].to_i, r[7].to_i, r[8].to_i, r[9].to_f, r[10].to_i) }
+             Arel.sql('COALESCE(r.got, 0)'), Arel.sql('COALESCE(r.households, 0)'), Arel.sql('COALESCE(r.served, 0)'))
+      .map { |r| Line.new(r[0], r[1], r[2], r[3].to_s, r[4], r[5], r[6].to_i, r[7].to_i, r[8].to_i, r[9].to_f, r[10].to_i, r[11].to_i) }
     delivered = rows.group_by(&:order_id).select { |_, order_rows| order_rows.any? { |r| r.got > 0 } }.keys
     rows.select { |r| delivered.include?(r.order_id) }
   end

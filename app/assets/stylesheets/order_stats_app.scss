@@ -70,16 +70,13 @@ $os-radius: 10px;
     border-bottom: 1px solid $os-line;
     background: linear-gradient(to bottom, $os-line 1px, transparent 1px) 0 0 / 100% 50% repeat-y;
   }
-  // stacked from the baseline: enough for everyone, then arrived but short on top
   .os-col {
     flex: 1 1 0; min-width: 2px; max-width: 28px; display: flex; flex-direction: column; justify-content: flex-end; gap: 1px; cursor: default;
     &:hover .os-col-fill, &:focus .os-col-fill { background: $os-green-dark; }
-    &:hover .os-col-partly, &:focus .os-col-partly { background: darken($os-amber, 12%); }
     &:focus { outline: none; }
     > :first-child { border-radius: 3px 3px 0 0; }
   }
   .os-col-fill { width: 100%; background: $os-green; }
-  .os-col-partly { width: 100%; background: $os-amber; }
   .os-caption { margin: 6px 0 0; font-size: 12px; color: $os-muted; }
 
   // ---- this period beside the same dates in earlier years ----------------------------
@@ -95,16 +92,6 @@ $os-radius: 10px;
   }
 
   // ---- articles ----------------------------------------------------------------------
-  .os-legend {
-    margin: 0 0 4px; font-size: 12px; color: $os-muted;
-    span { margin-right: 14px; white-space: nowrap; }
-  }
-  .os-key {
-    display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px;
-    &.filled { background: $os-green; }
-    &.partly { background: $os-amber; }
-    &.missed { background: darken($os-track, 12%); }
-  }
   .os-section {
     margin: 14px 0 0;
     h2 {
@@ -132,18 +119,16 @@ $os-radius: 10px;
     font-size: 11px; font-style: normal; font-weight: 600; white-space: nowrap;
   }
   .os-result { flex: 0 0 350px; }
-  .os-figures { display: flex; gap: 12px; margin-bottom: 4px; }
+  .os-figures { display: flex; gap: 16px; margin-bottom: 2px; }
   .os-figure {
     flex: 1 1 0; font-size: 12px; color: $os-muted; line-height: 1.3;
     strong { font-size: 15px; color: $os-ink; margin-right: 3px; }
     small { display: block; font-size: 11px; }
   }
+  // one meter per figure: the share on a grey track
   .os-meter {
-    display: flex; gap: 2px; height: 8px; border-radius: 4px; overflow: hidden;
-    i { display: block; height: 100%; min-width: 3px; }
-    .filled { background: $os-green; }
-    .partly { background: $os-amber; }
-    .missed { background: darken($os-track, 12%); }
+    height: 6px; border-radius: 3px; overflow: hidden; background: darken($os-track, 6%); margin: 3px 0 2px;
+    i { display: block; height: 100%; background: $os-green; border-radius: 3px; }
   }
   .os-notes { display: block; font-size: 11px; margin-top: 3px; span + span:before { content: " · "; } }
 }
