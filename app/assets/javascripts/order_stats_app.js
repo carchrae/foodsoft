@@ -46,7 +46,7 @@
     thisPeriod: 'This period',
     yearsEarlier: function (n) { return n === 1 ? 'A year earlier' : n + ' years earlier'; },
     noOrders: 'no orders',
-    earlierLine: function (label, e) { return label + ': a case arrived ' + pct(e.filled + e.partly, e.times) + '%, ' + pct(e.served, e.people) + '% of people got some'; },
+    yearsAgo: function (n) { return n === 1 ? '1 yr ago' : n + ' yrs ago'; },
     history: 'Wanted items a case arrived for, order by order',
     historyRange: function (from, to) { return from + ' to ' + to; },
     historyTip: function (o) { return o.day_human + ': a case arrived for ' + (o.filled + o.partly) + ' of ' + o.times + ' wanted items; ' + o.served + ' of ' + o.people + ' people got some'; },
@@ -70,9 +70,10 @@
     ofOrders: function (n, times) { return n + ' of ' + times + ' orders'; },
     early: 'Order early',
     earlyTitle: 'A case usually arrives but does not always cover everyone: those who order first get theirs.',
-    undelivered: function (n) { return n + ' not sent by the supplier'; },
-    wanted: function (cases) { return 'wanted ' + cases + ' of a case on average'; },
-    wantedCases: function (cases) { return 'wanted ' + cases + ' cases on average'; },
+    demand: 'avg demand',
+    demandTip: 'What members wanted per order on average, and in brackets how much of a case that is',
+    // "7 LB", but "14 × 3LB" when the unit itself starts with a number
+    units: function (n, unit) { return !unit ? String(n) : n + (/^[\d.]/.test(unit) ? ' × ' : ' ') + unit; },
     households: function (n) { return n + (n === 1 ? ' household' : ' households'); },
     last: function (day) { return 'last ordered ' + day; },
     arrivedTip: function (n, times) { return 'A case arrived on ' + n + ' of ' + times + ' orders'; },
@@ -132,11 +133,16 @@
           var bucket = !(a.case_size > 1) ? 'single' : a.times < MIN_TIMES ? 'few' : (rate >= CERTAIN ? 'certain' : (rate >= LIKELY ? 'likely' : 'unlikely'));
           var early = a.case_size > 1 && a.times >= MIN_TIMES && rate >= LIKELY && whenArrived < SHORT;
           // the same article at the same time in earlier years, where it was wanted then
-          var before = [];
+          // one short line under each figure: "1 yr ago 100% · 2 yrs ago 80%"
+          var before = { arrived: [], people: [] };
           earlier.forEach(function (w) {
             var e = w.articles[a.key];
-            if (e && e.times) before.push(T.earlierLine(T.yearsEarlier(w.years), e));
+            if (!e || !e.times) return;
+            before.arrived.push(T.yearsAgo(w.years) + ' ' + pct(e.filled + e.partly, e.times) + '%');
+            before.people.push(T.yearsAgo(w.years) + ' ' + pct(e.served, e.people) + '%');
           });
+          before.arrived = before.arrived.join(' · ');
+          before.people = before.people.join(' · ');
           return { a: a, arrived: arrived, rate: rate, cover: cover, bucket: bucket, early: early, before: before };
         });
       },
@@ -256,12 +262,14 @@
 
       asPct: function (x) { return Math.round(x * 100); },
 
-      demand: function (a) {
-        if (a.avg_cases == null || !a.case_size || a.case_size <= 1) return null;
-        return a.avg_cases >= 1 ? T.wantedCases(round1(a.avg_cases)) : T.wanted(Math.round(a.avg_cases * 100) + '%');
+      // what members want per order on average: "7 LB (41%)", the share being of a case
+      demandFigure: function (a) {
+        var units = T.units(round1(a.times ? a.wanted_units / a.times : 0), a.unit);
+        if (!(a.case_size > 1) || a.avg_cases == null) return units;
+        return units + ' (' + Math.round(a.avg_cases * 100) + '%)';
       },
-      householdsText: function (a) {
-        return a.avg_households == null ? null : T.households(Math.round(a.avg_households));
+      demandNote: function (a) {
+        return a.avg_households == null ? '' : T.households(Math.round(a.avg_households));
       },
       lastText: function (a) { return T.last(humanDay(a.last_day)); },
       width: function (x) { return { width: Math.round(x * 100) + '%' }; }
@@ -335,26 +343,28 @@
       '            <strong>{{ r.a.name }} <em class="os-early" v-if="r.early" :title="T.earlyTitle">{{ T.early }}</em></strong>' +
       '            <small>' +
       '              <span v-if="r.a.case_size > 1">{{ T.caseOf(r.a.case_size) }}<template v-if="r.a.unit"> × {{ r.a.unit }}</template></span>' +
-      '              <span v-if="demand(r.a)">{{ demand(r.a) }}</span>' +
-      '              <span v-if="householdsText(r.a)">{{ householdsText(r.a) }}</span>' +
       '              <span>{{ lastText(r.a) }}</span>' +
       '            </small>' +
       '          </div>' +
       '          <div class="os-result">' +
       '            <div class="os-figures">' +
+      '              <div class="os-figure os-demand" :title="T.demandTip">' +
+      '                <strong>{{ demandFigure(r.a) }}</strong> <span>{{ T.demand }}</span>' +
+      '                <small>{{ demandNote(r.a) }}</small>' +
+      '              </div>' +
       '              <div class="os-figure" :title="T.arrivedTip(r.arrived, r.a.times)">' +
       '                <strong>{{ asPct(r.rate) }}%</strong> <span>{{ T.arrived }}</span>' +
       '                <div class="os-meter"><i :style="width(r.rate)"></i></div>' +
       '                <small>{{ T.ofOrders(r.arrived, r.a.times) }}</small>' +
+      '                <small class="os-before" v-if="r.before.arrived">{{ r.before.arrived }}</small>' +
       '              </div>' +
       '              <div class="os-figure" :title="T.peopleTip(r.a.served, r.a.people)">' +
       '                <strong>{{ asPct(r.cover) }}%</strong> <span>{{ T.covered }}</span>' +
       '                <div class="os-meter"><i :style="width(r.cover)"></i></div>' +
       '                <small>{{ T.ofPeople(r.a.served, r.a.people) }}</small>' +
+      '                <small class="os-before" v-if="r.before.people">{{ r.before.people }}</small>' +
       '              </div>' +
       '            </div>' +
-      '            <small class="os-notes" v-if="r.a.undelivered">{{ T.undelivered(r.a.undelivered) }}</small>' +
-      '            <small class="os-notes os-before" v-for="(b, i) in r.before" :key="i">{{ b }}</small>' +
       '          </div>' +
       '        </li>' +
       '      </ul>' +
