@@ -724,7 +724,7 @@ throwaway stand-in Redis for the save tests and stopped it afterwards.
 ## Order statistics
 
 `/f/order_stats` (Orders > Statistics, and a dashboard shortcut) shows every
-member how past orders of a supplier went over the last 1 to 24 months (6 by default):
+member how past orders of a supplier went over the last 1 to 24 months (12 by default):
 orders counted, the share of wanted items filled order by order, and the
 articles sorted into certain / likely / unlikely by the share of the
 wanted amount members received. Articles ordered fewer than 3 times and those

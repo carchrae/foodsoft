@@ -6,7 +6,8 @@
 # with no demand or only tolerance do not count), from finished and closed
 # orders that ended in the period (the last 1 to 24 months). Each supplier also gets
 # the same dates one and two years back ("earlier"), overall and per article, so the
-# page can compare a season with the same season before. A line is
+# page can compare a season with the same season before. A supplier with several kinds
+# of order (by order note, see kind_of) is listed once per kind and once whole. A line is
 #
 #   filled       the members received everything they wanted (results >= quantity)
 #   partly       they received some of it (a split case, or a case short)
@@ -24,7 +25,7 @@
 # share of the wanted units that members received.
 class OrderStatsSerializer
   PERIODS = [1, 3, 6, 12, 24].freeze
-  DEFAULT_PERIOD = 6
+  DEFAULT_PERIOD = 12
   # the same stretch of the calendar this many times further back, for comparison
   EARLIER = 2
 
@@ -40,20 +41,58 @@ class OrderStatsSerializer
 
   private
 
-  Line = Struct.new(:order_id, :supplier_id, :supplier, :day, :name, :unit, :case_size, :wanted, :units, :got, :households, :served)
+  Line = Struct.new(:order_id, :supplier_id, :supplier, :day, :name, :unit, :case_size, :wanted, :units, :got, :households, :served, :kind)
 
+  # a kind of order needs this many orders in the period, and this share of the supplier's, to be listed on its own
+  MIN_KIND_ORDERS = 2
+  MIN_KIND_SHARE = 0.1
+  # an order note names a kind when it starts with a short label ("Produce", "Avalon Dairy")
+  KIND_MAX_LENGTH = 25
+  KIND_MAX_WORDS = 3
+
+  # One entry per supplier, and for a supplier that runs several kinds of order side by
+  # side (Discovery: "Produce", "Avalon Dairy", "Bulk", told apart by the order note) one
+  # per kind, followed by the supplier as a whole. `kind` is the label, nil for the whole.
   def suppliers_json
     lines(@from, @to).group_by(&:supplier_id).map do |supplier_id, rows|
-      orders = rows.group_by(&:order_id)
-      {
-        id: supplier_id,
-        name: rows.first.supplier,
-        orders: orders.map { |id, order_rows| order_json(id, order_rows) }.sort_by { |o| [o[:day].to_s, o[:id]] },
-        articles: rows.group_by { |r| short_name(r.name).upcase }.map { |_, article_rows| article_json(article_rows) }
-                      .sort_by { |a| a[:name] },
-        earlier: earlier_windows.map { |window| earlier_json(window, supplier_id) },
-      }
-    end.sort_by { |s| [-s[:orders].length, s[:name].to_s] }
+      kinds = rows.group_by(&:kind).reject { |kind, _| kind.nil? }
+                  .select { |_, kind_rows| regular_kind?(kind_rows, rows) }
+      # nothing to break out when every order is of the one kind
+      kinds = {} if kinds.length == 1 && kinds.values.first.length == rows.length
+      entries = kinds.map { |kind, kind_rows| entry_json(supplier_id, kind, kind_rows) }
+                     .sort_by { |e| [-e[:orders].length, e[:kind]] }
+      [rows.map(&:order_id).uniq.length, rows.first.supplier.to_s, entries + [entry_json(supplier_id, nil, rows)]]
+    end.sort_by { |count, name, _| [-count, name] }.flat_map(&:last)
+  end
+
+  # a kind the supplier runs regularly, not a one-off note ("Lots of eggs", a Christmas special)
+  def regular_kind?(kind_rows, rows)
+    count = kind_rows.map(&:order_id).uniq.length
+    count >= MIN_KIND_ORDERS && count >= MIN_KIND_SHARE * rows.map(&:order_id).uniq.length
+  end
+
+  def entry_json(supplier_id, kind, rows)
+    {
+      id: [supplier_id, kind].compact.join(':'),
+      name: rows.first.supplier,
+      kind: kind,
+      orders: rows.group_by(&:order_id).map { |id, order_rows| order_json(id, order_rows) }.sort_by { |o| [o[:day].to_s, o[:id]] },
+      articles: rows.group_by { |r| short_name(r.name).upcase }.map { |_, article_rows| article_json(article_rows) }
+                    .sort_by { |a| a[:name] },
+      earlier: earlier_windows.map { |window| earlier_json(window, supplier_id, kind) },
+    }
+  end
+
+  # "Produce user-can-add" and "Produce" are both "Produce"; "Avalon Dairy - deposits not
+  # accurate" is "Avalon Dairy"; "Bulk (flour/grain), L'Ancetre Dairy..." is "Bulk". A note
+  # that is a sentence rather than a label names no kind (nil).
+  def kind_of(note)
+    @kinds ||= {}
+    return @kinds[note] if @kinds.key?(note)
+    label = OrderCatalogueSerializer.member_note(note).to_s.lines.first.to_s
+                                    .split(/\s+[-\u2013(]|[,.:;(!?]/).first.to_s.squish
+    ok = label.present? && label.length <= KIND_MAX_LENGTH && label.split.length <= KIND_MAX_WORDS
+    @kinds[note] = ok ? label.downcase.split.map(&:capitalize).join(' ') : nil
   end
 
   # The same dates one, two... years back (whole years, so a 24 month period steps by two):
@@ -70,8 +109,9 @@ class OrderStatsSerializer
   end
 
   # one earlier window of a supplier: the overall tally and one per article (by article key)
-  def earlier_json(window, supplier_id)
+  def earlier_json(window, supplier_id, kind)
     rows = window[:rows][supplier_id] || []
+    rows = rows.select { |r| r.kind == kind } if kind
     {
       years: window[:years],
       from: window[:from].to_date.iso8601,
@@ -178,8 +218,9 @@ class OrderStatsSerializer
              Arel.sql("to_char(COALESCE(orders.pickup, orders.ends::date), 'YYYY-MM-DD')"), Arel.sql('articles.name'), Arel.sql('articles.unit'),
              Arel.sql('COALESCE(article_prices.unit_quantity, articles.unit_quantity)'),
              Arel.sql('order_articles.quantity'), Arel.sql('COALESCE(order_articles.units_to_order, 0)'),
-             Arel.sql('COALESCE(r.got, 0)'), Arel.sql('COALESCE(r.households, 0)'), Arel.sql('COALESCE(r.served, 0)'))
-      .map { |r| Line.new(r[0], r[1], r[2], r[3].to_s, r[4], r[5], r[6].to_i, r[7].to_i, r[8].to_i, r[9].to_f, r[10].to_i, r[11].to_i) }
+             Arel.sql('COALESCE(r.got, 0)'), Arel.sql('COALESCE(r.households, 0)'), Arel.sql('COALESCE(r.served, 0)'),
+             Arel.sql('orders.note'))
+      .map { |r| Line.new(r[0], r[1], r[2], r[3].to_s, r[4], r[5], r[6].to_i, r[7].to_i, r[8].to_i, r[9].to_f, r[10].to_i, r[11].to_i, kind_of(r[12])) }
     delivered = rows.group_by(&:order_id).select { |_, order_rows| order_rows.any? { |r| r.got > 0 } }.keys
     rows.select { |r| delivered.include?(r.order_id) }
   end

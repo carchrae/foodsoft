@@ -8,6 +8,7 @@ $os-red: #b94a48;
 $os-red-bg: #f2dede;
 $os-amber: #c09853;
 $os-amber-bg: #fcf8e3;
+$os-blue: #3a6ea5;
 $os-ink: #333;
 $os-muted: #777;
 $os-line: #e5e5e5;
@@ -36,7 +37,7 @@ $os-radius: 10px;
     height: 40px; margin: 0; padding: 0 12px; font-size: 16px;   // 16px avoids iOS zoom on focus
     border: 1px solid #ccc; border-radius: 20px; background: #fff; color: $os-ink; box-shadow: none;
   }
-  .os-select { flex: 1 1 200px; min-width: 0; width: auto; }
+  .os-select { flex: 1 1 270px; min-width: 0; width: auto; }
   .os-period { flex: 0 1 170px; }
   .os-sort { flex: 1 1 200px; }
   .os-search { flex: 2 1 220px; min-width: 0; width: auto; }
@@ -60,23 +61,39 @@ $os-radius: 10px;
   // ---- history: one column per order -----------------------------------------------
   .os-card { background: #fff; border: 1px solid $os-line; border-radius: $os-radius; padding: 12px 14px; margin: 0 0 12px; }
   .os-history h2 { font-size: 13px; margin: 0 0 8px; font-weight: 600; }
-  .os-chart { display: flex; gap: 6px; height: 90px; }
+  .os-chart { display: flex; align-items: flex-start; gap: 6px; }
+  .os-plot { flex: 1 1 auto; min-width: 0; }
   .os-axis {
-    flex: 0 0 auto; display: flex; flex-direction: column; justify-content: space-between;
+    flex: 0 0 auto; height: 90px; display: flex; flex-direction: column; justify-content: space-between;
     font-size: 10px; color: $os-muted; text-align: right; line-height: 1;
   }
   .os-bars {
-    flex: 1 1 auto; display: flex; align-items: stretch; gap: 2px; min-width: 0;
+    height: 90px; display: flex; align-items: stretch; gap: 3px; min-width: 0;
     border-bottom: 1px solid $os-line;
     background: linear-gradient(to bottom, $os-line 1px, transparent 1px) 0 0 / 100% 50% repeat-y;
   }
+  // one pair of bars per order: items a case arrived for, people who got some
   .os-col {
-    flex: 1 1 0; min-width: 2px; max-width: 28px; display: flex; flex-direction: column; justify-content: flex-end; gap: 1px; cursor: default;
+    flex: 1 1 0; min-width: 3px; max-width: 34px; display: flex; align-items: flex-end; gap: 1px; cursor: default;
     &:hover .os-col-fill, &:focus .os-col-fill { background: $os-green-dark; }
+    &:hover .os-col-fill.people, &:focus .os-col-fill.people { background: darken($os-blue, 12%); }
     &:focus { outline: none; }
-    > :first-child { border-radius: 3px 3px 0 0; }
   }
-  .os-col-fill { width: 100%; background: $os-green; }
+  .os-col-fill {
+    flex: 1 1 0; min-height: 1px; background: $os-green; border-radius: 3px 3px 0 0;
+    &.people { background: $os-blue; }
+  }
+  // dates under the bars: one cell per pair, same widths, the text free to run past its cell
+  .os-dates {
+    display: flex; gap: 3px; height: 14px; margin-top: 3px;
+    span { flex: 1 1 0; min-width: 3px; max-width: 34px; position: relative; }
+    i { position: absolute; left: 0; top: 0; font-style: normal; font-size: 10px; line-height: 14px; color: $os-muted; white-space: nowrap; }
+  }
+  .os-key {
+    margin-right: 14px; white-space: nowrap;
+    i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; background: $os-green; }
+    &.people i { background: $os-blue; }
+  }
   .os-caption { margin: 6px 0 0; font-size: 12px; color: $os-muted; }
 
   // ---- this period beside the same dates in earlier years ----------------------------

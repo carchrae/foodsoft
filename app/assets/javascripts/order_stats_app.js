@@ -17,7 +17,9 @@
   var CERTAIN = 0.9;      // a case arrived at least this often: certain
   var LIKELY = 0.5;       // at least this often: likely; anything below is unlikely
   var SHORT = 0.85;       // when a case arrived, fewer people than this got some: worth ordering early
-  var HISTORY_MAX = 60;   // most recent orders drawn in the history strip
+  // most recent orders drawn in the history chart; fewer on a phone, where two bars per order need the room
+  var NARROW = (window.innerWidth || 1000) < 640;
+  var HISTORY_MAX = NARROW ? 20 : 60;
 
   var T = {
     title: 'Order statistics',
@@ -28,6 +30,8 @@
     retry: 'Try again',
     empty: 'No finished orders in this period.',
     supplier: 'Supplier',
+    // "Discovery Organics: Produce"; the supplier as a whole is marked when it is also listed by kind
+    entry: function (s) { return s.kind ? s.name + ': ' + s.kind : (String(s.id).indexOf(':') === -1 && s.split ? s.name + ': all orders' : s.name); },
     period: function (m) { return m === 1 ? 'Last month' : 'Last ' + m + ' months'; },
     search: 'Search for an article…',
     sortLabel: 'Sort each group',
@@ -47,9 +51,11 @@
     yearsEarlier: function (n) { return n === 1 ? 'A year earlier' : n + ' years earlier'; },
     noOrders: 'no orders',
     yearsAgo: function (n) { return n === 1 ? '1 yr ago' : n + ' yrs ago'; },
-    history: 'Wanted items a case arrived for, order by order',
+    history: 'Order by order',
+    keyArrived: 'wanted items a case arrived for',
+    keyPeople: 'people who got some',
     historyRange: function (from, to) { return from + ' to ' + to; },
-    historyTip: function (o) { return o.day_human + ': a case arrived for ' + (o.filled + o.partly) + ' of ' + o.times + ' wanted items; ' + o.served + ' of ' + o.people + ' people got some'; },
+    historyTip: function (o) { return o.day_human + ': a case arrived for ' + (o.filled + o.partly) + ' of ' + o.times + ' wanted items (' + pct(o.filled + o.partly, o.times) + '%); of ' + o.people + ' requests (one per household and item), ' + o.served + ' got some (' + pct(o.served, o.people) + '%)'; },
     historyOlder: function (n) { return 'the ' + n + ' most recent orders'; },
     certain: 'Certain',
     certainHint: 'a case arrived at least 9 times out of 10',
@@ -66,7 +72,8 @@
     caseOf: function (n) { return 'case of ' + n; },
     arrived: 'a case arrived',
     covered: 'of people got some',
-    ofPeople: function (n, people) { return n + ' of ' + people + ', ' + (people - n) + ' got none'; },
+    // a request is one household wanting the article on one order, so a regular counts once per order
+    ofPeople: function (n, people) { return n + ' of ' + people + ' requests, ' + (people - n) + ' got none'; },
     ofOrders: function (n, times) { return n + ' of ' + times + ' orders'; },
     early: 'Order early',
     earlyTitle: 'A case usually arrives but does not always cover everyone: those who order first get theirs.',
@@ -77,7 +84,7 @@
     households: function (n) { return n + (n === 1 ? ' household' : ' households'); },
     last: function (day) { return 'last ordered ' + day; },
     arrivedTip: function (n, times) { return 'A case arrived on ' + n + ' of ' + times + ' orders'; },
-    peopleTip: function (n, people) { return n + ' of ' + people + ' people who wanted some got some'; }
+    peopleTip: function (n, people) { return 'Over these orders a household asked for it ' + people + ' times and got some ' + n + ' times'; }
   };
 
   function normalize(s) { return String(s == null ? '' : s).toLowerCase(); }
@@ -88,6 +95,13 @@
     var d = new Date(+p[0], +p[1] - 1, +p[2]);
     if (isNaN(d.getTime())) return iso;
     return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+
+  // "Dec 2025"
+  function shortMonth(iso) {
+    var p = String(iso || '').split('-');
+    var d = new Date(+p[0], +p[1] - 1, 1);
+    return isNaN(d.getTime()) ? '' : d.toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
   }
 
   function pct(part, whole) { return whole ? Math.round(100 * part / whole) : 0; }
@@ -187,9 +201,23 @@
       history: function () {
         if (!this.supplier) return [];
         var orders = this.supplier.orders.filter(function (o) { return o.times > 0; });
-        return orders.slice(-HISTORY_MAX).map(function (o) {
+        var shown = orders.slice(-HISTORY_MAX);
+        // dates under the pairs: as many as fit without touching (a label needs about 56px)
+        var plot = NARROW ? 290 : 880, col = Math.min(37, plot / Math.max(shown.length, 1));
+        // the month ("Dec 2025") under the first order of each month, where the last label leaves room
+        var every = Math.max(1, Math.ceil(56 / col));
+        var last = -every, month = null;
+        return shown.map(function (o, i) {
+          var m = String(o.day).slice(0, 7), starts = m !== month;
+          month = m;
+          var label = '';
+          if (starts && i - last >= every && (every === 1 || shown.length - i > every / 2)) {
+            label = shortMonth(o.day);
+            last = i;
+          }
           o.day_human = humanDay(o.day);
-          return { id: o.id, pct: 100 * (o.filled + o.partly) / o.times, tip: T.historyTip(o) };
+          return { id: o.id, pct: 100 * (o.filled + o.partly) / o.times, people: o.people ? 100 * o.served / o.people : 0, tip: T.historyTip(o),
+            label: label };
         });
       },
 
@@ -241,13 +269,23 @@
           .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
           .then(function (json) {
             self.suppliers = json.suppliers || [];
+            // mark the whole-supplier entry of a supplier that is also listed by kind
+            self.suppliers.forEach(function (s) {
+              s.split = !s.kind && self.suppliers.some(function (o) { return o.kind && o.name === s.name; });
+            });
             self.months = json.months;
             self.from = json.from;
             self.to = json.to;
             self.periods = json.periods || [];
             // keep the chosen supplier across a period change when it still has orders
             var keep = self.suppliers.some(function (s) { return s.id === self.supplierId; });
-            if (!keep) self.supplierId = self.suppliers.length ? self.suppliers[0].id : null;
+            // otherwise the produce order of the busiest supplier when it has one, else the first entry
+            if (!keep) {
+              var first = self.suppliers[0], produce = first && self.suppliers.filter(function (s) {
+                return s.name === first.name && /produce/i.test(s.kind || '');
+              })[0];
+              self.supplierId = produce ? produce.id : (first ? first.id : null);
+            }
             self.loading = false;
           })
           .catch(function () { self.loading = false; self.error = true; });
@@ -285,7 +323,7 @@
       '    <p class="os-intro">{{ T.intro }}</p>' +
       '    <div class="os-controls" v-if="suppliers.length">' +
       '      <select class="os-select" v-model="supplierId" :aria-label="T.supplier">' +
-      '        <option v-for="s in suppliers" :key="s.id" :value="s.id">{{ s.name }} ({{ s.orders.length }})</option>' +
+      '        <option v-for="s in suppliers" :key="s.id" :value="s.id">{{ T.entry(s) }} ({{ s.orders.length }})</option>' +
       '      </select>' +
       '      <select class="os-select os-period" :value="months" @change="changePeriod">' +
       '        <option v-for="m in periods" :key="m" :value="m">{{ T.period(m) }}</option>' +
@@ -310,13 +348,21 @@
       '      <h2>{{ T.history }}</h2>' +
       '      <div class="os-chart">' +
       '        <div class="os-axis"><span>100%</span><span>50%</span><span>0%</span></div>' +
+      '        <div class="os-plot">' +
       '        <div class="os-bars">' +
       '          <div class="os-col" v-for="o in history" :key="o.id" :title="o.tip" tabindex="0" :aria-label="o.tip">' +
-      '            <div class="os-col-fill" v-if="o.pct" :style="{ height: o.pct + \'%\' }"></div>' +
+      '            <div class="os-col-fill" :style="{ height: o.pct + \'%\' }"></div>' +
+      '            <div class="os-col-fill people" :style="{ height: o.people + \'%\' }"></div>' +
       '          </div>' +
       '        </div>' +
+      '        <div class="os-dates" aria-hidden="true"><span v-for="o in history" :key="o.id"><i v-if="o.label">{{ o.label }}</i></span></div>' +
+      '        </div>' +
       '      </div>' +
-      '      <p class="os-caption">{{ historyCaption }}</p>' +
+      '      <p class="os-caption">' +
+      '        <span class="os-key"><i></i>{{ T.keyArrived }}</span>' +
+      '        <span class="os-key people"><i></i>{{ T.keyPeople }}</span>' +
+      '        <span>{{ historyCaption }}</span>' +
+      '      </p>' +
       '    </section>' +
       '    <section class="os-card os-compare" v-if="comparison.length > 1">' +
       '      <h2>{{ T.compare }}</h2>' +
