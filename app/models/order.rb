@@ -392,6 +392,23 @@ class Order < ApplicationRecord
                 .count
   end
 
+  # [filled, wanted]: how many articles somebody wants an amount of (quantity > 0; articles
+  # with no demand or only tolerance do not count), and how many of those have every wanted
+  # unit in a case that ships: the quantity is a whole number of cases, or the tolerance
+  # completes the last one. Same rule as the ordering page (derive in ordering_app.js).
+  def case_fill_counts
+    uq = 'NULLIF(COALESCE(article_prices.unit_quantity, articles.unit_quantity), 0)'
+    rest = "(order_articles.quantity % #{uq})"
+    filled = "#{uq} IS NULL OR #{rest} = 0 OR #{rest} + order_articles.tolerance >= #{uq}"
+    OrderArticle.unscoped
+                .joins(:article)
+                .joins('LEFT JOIN article_prices ON article_prices.id = order_articles.article_price_id')
+                .where(order_id: id)
+                .where('order_articles.quantity > 0')
+                .pluck(Arel.sql("COALESCE(SUM(CASE WHEN #{filled} THEN 1 ELSE 0 END), 0), COUNT(*)"))
+                .first.map(&:to_i)
+  end
+
   # Number of (article, ordergroup) pairs with a quantity, i.e. how many lines
   # need splitting out at pickup. One COUNT over the order's group order
   # articles; the previous one-COUNT-per-order-article version took seconds on

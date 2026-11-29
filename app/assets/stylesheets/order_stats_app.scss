@@ -1,0 +1,158 @@
+// Styles for the order statistics page (order_stats_app.js). Scoped under .os
+// so nothing leaks into the classic pages. Same palette as the other modern pages.
+
+$os-green: #78b74e;
+$os-green-dark: #468847;
+$os-green-bg: #dff0d8;
+$os-red: #b94a48;
+$os-red-bg: #f2dede;
+$os-amber: #c09853;
+$os-amber-bg: #fcf8e3;
+$os-ink: #333;
+$os-muted: #777;
+$os-line: #e5e5e5;
+$os-track: #e9e9e9;
+$os-radius: 10px;
+
+.os {
+  color: $os-ink;
+  // every modern page: at most 1000px wide, centred
+  max-width: 1000px;
+  margin-left: auto;
+  margin-right: auto;
+  padding-bottom: 40px;
+
+  *, *:before, *:after { box-sizing: border-box; }
+  h1, h2 { line-height: 1.2; }
+  small { color: $os-muted; }
+
+  // ---- header -------------------------------------------------------------------
+  .os-titlebar { display: flex; align-items: center; gap: 10px; padding-top: 8px; }
+  .os-back { flex: 0 0 auto; color: $os-green-dark; font-weight: 600; text-decoration: none; padding: 6px 8px 6px 0; &:hover { text-decoration: underline; } }
+  .os-title { flex: 1 1 auto; font-size: 20px; margin: 0; }
+  .os-intro { margin: 6px 0 10px; font-size: 13px; color: $os-muted; }
+  .os-controls { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+  .os-select, .os-search {
+    height: 40px; margin: 0; padding: 0 12px; font-size: 16px;   // 16px avoids iOS zoom on focus
+    border: 1px solid #ccc; border-radius: 20px; background: #fff; color: $os-ink; box-shadow: none;
+  }
+  .os-select { flex: 1 1 200px; min-width: 0; width: auto; }
+  .os-period { flex: 0 1 170px; }
+  .os-sort { flex: 1 1 200px; }
+  .os-search { flex: 2 1 220px; min-width: 0; width: auto; }
+  .os-state { margin: 24px 0; color: $os-muted; text-align: center; }
+  .os-error { color: $os-red; }
+
+  // ---- headline figures -----------------------------------------------------------
+  .os-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 0 6px; }
+  .os-tile {
+    display: block; background: #f5f5f5; border-radius: $os-radius; padding: 10px 12px; text-decoration: none; color: $os-ink;
+    strong { display: block; font-size: 26px; line-height: 1.1; }
+    span { display: block; font-size: 13px; font-weight: 600; }
+    small { display: block; font-size: 12px; margin-top: 2px; }
+    &:hover { text-decoration: none; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15); }
+    &.certain { background: $os-green-bg; strong, span { color: $os-green-dark; } }
+    &.likely { background: $os-amber-bg; strong, span { color: darken($os-amber, 15%); } }
+    &.unlikely { background: $os-red-bg; strong, span { color: $os-red; } }
+  }
+  .os-summary { margin: 0 0 10px; font-size: 12px; color: $os-muted; }
+
+  // ---- history: one column per order -----------------------------------------------
+  .os-card { background: #fff; border: 1px solid $os-line; border-radius: $os-radius; padding: 12px 14px; margin: 0 0 12px; }
+  .os-history h2 { font-size: 13px; margin: 0 0 8px; font-weight: 600; }
+  .os-chart { display: flex; gap: 6px; height: 90px; }
+  .os-axis {
+    flex: 0 0 auto; display: flex; flex-direction: column; justify-content: space-between;
+    font-size: 10px; color: $os-muted; text-align: right; line-height: 1;
+  }
+  .os-bars {
+    flex: 1 1 auto; display: flex; align-items: stretch; gap: 2px; min-width: 0;
+    border-bottom: 1px solid $os-line;
+    background: linear-gradient(to bottom, $os-line 1px, transparent 1px) 0 0 / 100% 50% repeat-y;
+  }
+  // stacked from the baseline: enough for everyone, then arrived but short on top
+  .os-col {
+    flex: 1 1 0; min-width: 2px; max-width: 28px; display: flex; flex-direction: column; justify-content: flex-end; gap: 1px; cursor: default;
+    &:hover .os-col-fill, &:focus .os-col-fill { background: $os-green-dark; }
+    &:hover .os-col-partly, &:focus .os-col-partly { background: darken($os-amber, 12%); }
+    &:focus { outline: none; }
+    > :first-child { border-radius: 3px 3px 0 0; }
+  }
+  .os-col-fill { width: 100%; background: $os-green; }
+  .os-col-partly { width: 100%; background: $os-amber; }
+  .os-caption { margin: 6px 0 0; font-size: 12px; color: $os-muted; }
+
+  // ---- this period beside the same dates in earlier years ----------------------------
+  .os-compare {
+    h2 { font-size: 13px; margin: 0 0 6px; font-weight: 600; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 5px 8px 5px 0; text-align: right; border-top: 1px solid $os-line; font-variant-numeric: tabular-nums; }
+    thead th { border-top: 0; font-size: 11px; font-weight: 600; color: $os-muted; text-transform: uppercase; letter-spacing: 0.03em; }
+    th:first-child { text-align: left; font-weight: 600; }
+    tbody th small { display: block; font-size: 11px; font-weight: normal; }
+    tr.current td { font-weight: 600; }
+    td.none { text-align: center; color: $os-muted; }
+  }
+
+  // ---- articles ----------------------------------------------------------------------
+  .os-legend {
+    margin: 0 0 4px; font-size: 12px; color: $os-muted;
+    span { margin-right: 14px; white-space: nowrap; }
+  }
+  .os-key {
+    display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px;
+    &.filled { background: $os-green; }
+    &.partly { background: $os-amber; }
+    &.missed { background: darken($os-track, 12%); }
+  }
+  .os-section {
+    margin: 14px 0 0;
+    h2 {
+      font-size: 15px; margin: 0 0 6px; padding: 0 0 6px 10px; border-bottom: 1px solid $os-line; border-left: 4px solid $os-muted;
+      b { color: $os-muted; font-weight: 600; margin-left: 2px; }
+      small { font-size: 12px; font-weight: normal; margin-left: 8px; }
+    }
+    &.certain h2 { border-left-color: $os-green; }
+    &.likely h2 { border-left-color: $os-amber; }
+    &.unlikely h2 { border-left-color: $os-red; }
+  }
+  .os-toggle { float: right; border: 0; background: none; padding: 0; font-size: 12px; color: $os-green-dark; text-decoration: underline; cursor: pointer; }
+  .os-list { list-style: none; margin: 0; padding: 0; }
+  .os-row {
+    display: flex; align-items: center; gap: 16px; padding: 8px 0 8px 10px; border-bottom: 1px solid $os-line;
+  }
+  .os-name {
+    flex: 1 1 auto; min-width: 0;
+    strong { display: block; font-size: 14px; }
+    small { display: block; font-size: 12px; span + span:before { content: " · "; } }
+  }
+  .os-early {
+    display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 9px; vertical-align: 1px;
+    background: $os-amber-bg; border: 1px solid darken($os-amber-bg, 12%); color: darken($os-amber, 20%);
+    font-size: 11px; font-style: normal; font-weight: 600; white-space: nowrap;
+  }
+  .os-result { flex: 0 0 350px; }
+  .os-figures { display: flex; gap: 12px; margin-bottom: 4px; }
+  .os-figure {
+    flex: 1 1 0; font-size: 12px; color: $os-muted; line-height: 1.3;
+    strong { font-size: 15px; color: $os-ink; margin-right: 3px; }
+    small { display: block; font-size: 11px; }
+  }
+  .os-meter {
+    display: flex; gap: 2px; height: 8px; border-radius: 4px; overflow: hidden;
+    i { display: block; height: 100%; min-width: 3px; }
+    .filled { background: $os-green; }
+    .partly { background: $os-amber; }
+    .missed { background: darken($os-track, 12%); }
+  }
+  .os-notes { display: block; font-size: 11px; margin-top: 3px; span + span:before { content: " · "; } }
+}
+
+@media (max-width: 640px) {
+  .os .os-row { display: block; padding-left: 6px; }
+  .os .os-result { margin-top: 6px; }
+  .os .os-period { flex: 1 1 140px; }
+  // the comparison table: drop the item count so the period column has room
+  .os .os-compare th:nth-child(3), .os .os-compare td:nth-child(3):not(.none) { display: none; }
+  .os .os-compare th:first-child { width: 45%; }
+}

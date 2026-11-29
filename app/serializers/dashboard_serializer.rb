@@ -42,6 +42,7 @@ class DashboardSerializer
         profile: @view.my_profile_path,
         orders: @view.group_orders_path,
         ordering_all: @view.ordering_index_path,
+        order_stats: @view.order_stats_path,
         search: @view.search_dashboard_path,
         orders_archive: @view.archive_group_orders_path,
         tasks: @view.tasks_path,
@@ -189,8 +190,12 @@ class DashboardSerializer
     ordered = order.order_articles.ordered
     supplier_total = safely(nil) { order.stockit? ? nil : order.supplier.sum_on_pickup_date(order.pickup, :gross) }
     min_order_value = safely(0) { order.stockit? ? 0 : order.supplier.min_order_quantity.to_s.sub('$', '').to_f }
+    cases_filled, cases_wanted = safely([nil, nil]) { order.stockit? ? [nil, nil] : order.case_fill_counts }
     {
       cases_to_fill: safely(nil) { order.articles_short_of_case_count },
+      # articles somebody wants an amount of, and how many of those have their cases filled
+      cases_filled: cases_filled,
+      cases_wanted: cases_wanted,
       full_cases: safely(nil) { ordered.sum(:units_to_order) },
       coop_total: safely(nil) { money(order.sum(:gross)) },
       supplier_total: money(supplier_total),
@@ -261,6 +266,7 @@ class DashboardSerializer
       items = []
       items << {label: I18n.t('home.start_nav.orders.overview'), url: @view.group_orders_path} if @ordergroup
       items << {label: I18n.t('home.start_nav.orders.end'), url: @view.orders_path} if @user.role_orders?
+      items << {label: 'Statistics', url: @view.order_stats_path}
       groups << {title: I18n.t('home.start_nav.orders.title'), items: items}
     end
     if @user.role_article_meta? || @user.role_suppliers?

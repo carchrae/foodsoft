@@ -720,3 +720,15 @@ throwaway stand-in Redis for the save tests and stopped it afterwards.
 * When `tolerance_is_costly` is on, the footer shows tolerance already included
   in the total and drops the "up to" line. Confirm that is the right reading.
 * Nothing is committed. All changes are in the working tree.
+
+## Order statistics
+
+`/f/order_stats` (Orders > Statistics, and a dashboard shortcut) shows every
+member how past orders of a supplier went over the last 6, 12 or 24 months:
+orders counted, the share of wanted items filled order by order, and the
+articles sorted into certain / likely / unlikely by the share of the
+wanted amount members received. Articles ordered fewer than 3 times and those
+sold singly are listed apart. Read-only: `OrderStatsController`,
+`OrderStatsSerializer` (definitions in its header), `order_stats_app.js`,
+`order_stats_app.scss`. Existing files touched: one route, one navigation
+item, one dashboard shortcut, the two sprockets manifests.

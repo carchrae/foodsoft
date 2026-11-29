@@ -55,6 +55,8 @@
     mineShort: 'Mine',
     needsFilling: 'Cases to fill',
     needsFillingShort: 'To fill',
+    hasExtra: 'Cases with extra',
+    hasExtraShort: 'Extra',
     allCategories: 'Categories',
     noMatch: 'No articles match your search.',
     noMatchCatalogue: 'Nothing in this order matches yet. You can add it from the catalogue below.',
@@ -134,7 +136,9 @@
     cancelUndo: 'Undo my unsaved changes',
     cancelKeep: 'Keep my order',
     items: function (n) { return n + (n === 1 ? ' item' : ' items'); },
-    orderedSoFar: function (n) { return n === 1 ? '1 household has ordered so far' : n + ' households have ordered so far'; },
+    casesFilled: function (c) { return c.filled + (c.filled === 1 ? ' case' : ' cases') + ' filled (' + c.pct + '%)'; },
+    casesShort: function (c) { return c.short + (c.short === 1 ? ' case' : ' cases') + ' to fill (' + (100 - c.pct) + '%)'; },
+    orderedSoFar: function (n) { return n + ' ordered'; },
     helping: 'Helping fill cases',
     helpingShort: 'Filling cases',
     celebrate: 'Extra on every item. You are a legend!',
@@ -573,8 +577,8 @@
         cfg: {},
         urls: {},              // page-level urls (legacy, back)
         search: '',
-        filter: 'all',         // all | mine | fill
-        fillSnapshot: null,    // ids that needed filling when the filter was chosen
+        filter: 'all',         // all | mine | fill | extra
+        fillSnapshot: null,    // ids that matched the fill / extra filter when it was chosen
         category: '',
         showHelp: false,
         dirty: false,
@@ -637,6 +641,31 @@
         return this.allArticles.filter(function (a) { return d[a.id].missing > 0; }).length;
       },
 
+      // per order: wanted articles whose cases are filled / still short, {order id: {filled, short, pct}}.
+      // Articles nobody wants an amount of do not count; same rule as Order#case_fill_counts.
+      casesFilled: function () {
+        var d = this.derived, map = {};
+        this.orders.forEach(function (o) {
+          if (o.order.stockit) return;
+          var wanted = 0, filled = 0;
+          o.categories.forEach(function (c) {
+            c.articles.forEach(function (a) {
+              if (a.others_quantity + a.quantity <= 0) return;
+              wanted++;
+              if (d[a.id].missing === 0) filled++;
+            });
+          });
+          if (wanted) map[o.order.id] = { filled: filled, short: wanted - filled, pct: Math.floor(100 * filled / wanted) };
+        });
+        return map;
+      },
+
+      // full cases that ship with units nobody asked for (taken from members' ranges)
+      extraCount: function () {
+        var d = this.derived;
+        return this.allArticles.filter(function (a) { return d[a.id].extra > 0; }).length;
+      },
+
       // articles in the member's order, an amount or just some extra
       orderedCount: function () {
         return this.allArticles.filter(function (a) { return a.quantity + a.tolerance > 0; }).length;
@@ -673,6 +702,7 @@
               if (self.category && c.name !== self.category) return false;
               if (self.filter === 'mine' && a.quantity + a.tolerance === 0) return false;
               if (self.filter === 'fill' && d[a.id].missing === 0 && !(self.fillSnapshot && self.fillSnapshot[a.id])) return false;
+              if (self.filter === 'extra' && d[a.id].extra === 0 && !(self.fillSnapshot && self.fillSnapshot[a.id])) return false;
               if (words.length) {
                 var hay = normalize(a.name) + ' ' + normalize(a.manufacturer) + ' ' + normalize(a.origin) + ' ' + normalize(a.order_number) + ' ' + normalize(a.note);
                 if (!words.every(function (w) { return hay.indexOf(w) !== -1; })) return false;
@@ -755,15 +785,14 @@
       var self = this;
       this.load();
       setInterval(function () { self.now = Date.now(); }, 60000);
-      // remember which items needed filling when the filter is chosen, so an
-      // item the member just completed stays visible instead of vanishing
+      // remember which items matched when the fill / extra filter is chosen, so an
+      // item the member just completed (or took the extra of) stays visible
       this.$watch('search', function () {
         clearTimeout(self._catalogueTimer);
         if (normalize(self.search).trim().length < 2) { self.catalogue = {}; return; }
         self._catalogueTimer = setTimeout(function () { self.searchCatalogue(); }, 300);
       });
       this.$watch('filter', function (f) {
-        if (f !== 'fill') { self.fillSnapshot = null; return; }
         self.fillSnapshot = self.snapshotFill();
       });
       window.addEventListener('beforeunload', function (e) {
@@ -825,7 +854,7 @@
         this.cfg = json.config || {};
         this.funds = json.funds || null;
         this.urls = json.urls || {};
-        this.fillSnapshot = this.filter === 'fill' ? this.snapshotFill() : null;
+        this.fillSnapshot = this.snapshotFill();
         this.loadPrices();
         var name = this.combined ? T.openOrders : (json.order && json.order.name);
         document.title = (name ? name + ' - ' : '') + document.title.replace(/^.* - /, '');
@@ -1020,7 +1049,7 @@
             if (self.combined) self.refreshFunds();
             self.dirty = false;
             self.saving = false;
-            self.fillSnapshot = self.filter === 'fill' ? self.snapshotFill() : null;
+            self.fillSnapshot = self.snapshotFill();
             // no toast: the button itself goes from spinning to the disabled "Saved" state
           })
           .catch(function (err) {
@@ -1114,8 +1143,10 @@
       },
 
       snapshotFill: function () {
+        var key = { fill: 'missing', extra: 'extra' }[this.filter];
+        if (!key) return null;
         var snap = {}, d = this.derived;
-        this.allArticles.forEach(function (a) { if (d[a.id].missing > 0) snap[a.id] = true; });
+        this.allArticles.forEach(function (a) { if (d[a.id][key] > 0) snap[a.id] = true; });
         return snap;
       },
 
@@ -1146,7 +1177,11 @@
       '      <span v-if="order.pickup_human"> · {{ T.pickup }} {{ order.pickup_human }}</span>' +
       '      <span v-if="order.created_by"> · {{ T.createdBy }} {{ order.created_by }}</span>' +
       '    </p>' +
-      '    <p class="oa-meta oa-households" v-if="order.ordergroups_ordered != null"><span class="oa-chip ok">{{ T.orderedSoFar(order.ordergroups_ordered) }}</span></p>' +
+      '    <p class="oa-meta oa-households" v-if="order.ordergroups_ordered != null || casesFilled[order.id]">' +
+      '      <span class="oa-chip ok" v-if="order.ordergroups_ordered != null">{{ T.orderedSoFar(order.ordergroups_ordered) }}</span>' +
+      '      <span class="oa-chip ok" v-if="casesFilled[order.id]">{{ T.casesFilled(casesFilled[order.id]) }}</span>' +
+      '      <span class="oa-chip warn" v-if="casesFilled[order.id] && casesFilled[order.id].short">{{ T.casesShort(casesFilled[order.id]) }}</span>' +
+      '    </p>' +
       '    <p class="oa-meta" v-if="order.can_add"><span class="oa-chip ok">{{ T.canAdd }}</span></p>' +
       '    <div class="oa-note" v-if="order.note">{{ order.note }}</div>' +
       '    <div class="oa-help" v-if="showHelp">' +
@@ -1182,6 +1217,7 @@
       '        <button type="button" class="oa-chipbtn" :class="{ active: filter === \'all\' }" @click="filter = \'all\'">{{ T.all }}</button>' +
       '        <button type="button" class="oa-chipbtn" :class="{ active: filter === \'mine\' }" @click="filter = \'mine\'"><span class="oa-label-long">{{ T.mine }}</span><span class="oa-label-short">{{ T.mineShort }}</span> <b>{{ mineCount }}</b></button>' +
       '        <button type="button" class="oa-chipbtn" :class="{ active: filter === \'fill\' }" @click="filter = \'fill\'" v-if="!allStock"><span class="oa-label-long">{{ T.needsFilling }}</span><span class="oa-label-short">{{ T.needsFillingShort }}</span> <b>{{ fillCount }}</b></button>' +
+      '        <button type="button" class="oa-chipbtn" :class="{ active: filter === \'extra\' }" @click="filter = \'extra\'" v-if="!allStock"><span class="oa-label-long">{{ T.hasExtra }}</span><span class="oa-label-short">{{ T.hasExtraShort }}</span> <b>{{ extraCount }}</b></button>' +
       '      </div>' +
       '      <select class="oa-category-select" v-model="category" v-if="categoryOptions.length > 1">' +
       '        <option value="">{{ T.allCategories }}</option>' +
@@ -1211,6 +1247,8 @@
       '        <span v-if="og.order.ends_human">{{ T.closes }} <strong>{{ og.order.ends_human }}</strong></span>' +
       '        <span v-if="og.order.pickup_human"> · {{ T.pickup }} {{ og.order.pickup_human }}</span>' +
       '        <span class="oa-chip ok" v-if="og.order.ordergroups_ordered != null">{{ T.orderedSoFar(og.order.ordergroups_ordered) }}</span>' +
+      '        <span class="oa-chip ok" v-if="casesFilled[og.order.id]">{{ T.casesFilled(casesFilled[og.order.id]) }}</span>' +
+      '      <span class="oa-chip warn" v-if="casesFilled[og.order.id] && casesFilled[og.order.id].short">{{ T.casesShort(casesFilled[og.order.id]) }}</span>' +
       '        <span class="oa-chip ok" v-if="og.order.can_add">{{ T.canAdd }}</span>' +
       '      </p>' +
       '      <div class="oa-note" v-if="og.order.note">{{ og.order.note }}</div>' +

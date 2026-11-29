@@ -104,6 +104,11 @@ Foodsoft::Application.routes.draw do
       get :search
     end
 
+    # Modern (Vue) statistics on past orders. See OrderStatsController.
+    resource :order_stats, only: [:show], controller: :order_stats do
+      get :data
+    end
+
     resources :group_order_articles
 
     resources :order_comments, only: [:new, :create]

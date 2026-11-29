@@ -62,8 +62,12 @@
     savedBy: function (who, when) { return 'saved by ' + who + ', ' + when; },
     order: 'Order',
     orderAll: 'Order from all at once',
+    orderStats: 'Statistics',
+    orderStatsTitle: 'What usually fills?',
+    orderStatsHint: 'How past orders went, and which items are certain, likely or unlikely to fill a case',
     view: 'View',
     casesToFill: function (n) { return n + (n === 1 ? ' case' : ' cases') + ' to fill'; },
+    casesFilled: function (n) { return n + (n === 1 ? ' case' : ' cases') + ' filled'; },
     fullCases: function (n) { return n + ' full ' + (n === 1 ? 'case' : 'cases'); },
     groupTotal: 'Group total',
     ofSupplier: function (b) { return 'of ' + b; },
@@ -517,7 +521,14 @@
       // case figures under the group total (the item count is deliberately left out)
       badges: function (o) {
         var s = o.stats || {}, out = [];
-        if (s.cases_to_fill) out.push({ text: T.casesToFill(s.cases_to_fill), kind: 'warn' });
+        // wanted articles split into those still short of a case and those filled, each with its share
+        if (s.cases_wanted) {
+          var filled = s.cases_filled, short = s.cases_wanted - filled, pct = Math.floor(100 * filled / s.cases_wanted);
+          out.push({ text: T.casesFilled(filled) + ' (' + pct + '%)', kind: 'ok' });
+          if (short) out.push({ text: T.casesToFill(short) + ' (' + (100 - pct) + '%)', kind: 'warn' });
+        } else if (s.cases_to_fill) {
+          out.push({ text: T.casesToFill(s.cases_to_fill), kind: 'warn' });
+        }
         if (s.full_cases != null) out.push({ text: T.fullCases(s.full_cases), kind: 'info' });
         if (s.splits != null) out.push({ text: T.splits(s.splits), kind: 'info' });
         return out;
@@ -723,6 +734,20 @@
       '      <div class="oa oa-embed" v-if="addWarning"><oa-add-warning :name="addWarning.name" :warnings="addWarning.add_to.warnings" :currency-unit="cfg.currency_unit || \'\'" @add="addHitNow(addWarning)" @cancel="addWarning = null"></oa-add-warning></div>' +
       '      <button type="button" class="da-linkbtn da-show-older" v-if="search.older_articles.length" @click="showOlder = !showOlder">{{ showOlder ? T.hideOlder : T.showOlder(search.older_articles.length) }}</button>' +
       '      </template>' +
+      '    </div>' +
+      '  </section>' +
+
+      // ---- statistics on past orders (order_stats_app.js) ---------------------------
+      '  <section class="da-section da-o-stats" v-if="d.urls.order_stats">' +
+      '    <h2>{{ T.orderStats }}</h2>' +
+      '    <div class="da-card da-list">' +
+      '      <a class="da-row" :href="d.urls.order_stats">' +
+      '        <div class="da-row-main">' +
+      '          <div class="da-row-title">{{ T.orderStatsTitle }}</div>' +
+      '          <div class="da-row-meta">{{ T.orderStatsHint }}</div>' +
+      '        </div>' +
+      '        <div class="da-row-side"><strong>›</strong></div>' +
+      '      </a>' +
       '    </div>' +
       '  </section>' +
 

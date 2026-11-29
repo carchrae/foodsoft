@@ -1,0 +1,11 @@
+-# Order statistics. Rendered client-side by order_stats_app.js from data-url.
+- title 'Order statistics', false
+- content_for :head do
+  :javascript
+    document.documentElement.className += ' fs-modern';
+#order-stats-app{data: {url: data_order_stats_path, home: root_path}}
+  .os-boot
+    %p.muted Loading…
+    %noscript
+      .alert.alert-danger This page needs JavaScript.
+= render 'ordering/vue_runtime', boot_selector: '.os-boot', fallback_url: root_path
