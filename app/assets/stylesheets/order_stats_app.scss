@@ -64,13 +64,20 @@ $os-radius: 10px;
   .os-chart { display: flex; align-items: flex-start; gap: 6px; }
   .os-plot { flex: 1 1 auto; min-width: 0; }
   .os-axis {
-    flex: 0 0 auto; height: 90px; display: flex; flex-direction: column; justify-content: space-between;
+    flex: 0 0 auto; height: 150px; display: flex; flex-direction: column; justify-content: space-between;
     font-size: 10px; color: $os-muted; text-align: right; line-height: 1;
   }
   .os-bars {
-    height: 90px; display: flex; align-items: stretch; gap: 3px; min-width: 0;
+    height: 150px; display: flex; align-items: stretch; gap: 3px; min-width: 0;
     border-bottom: 1px solid $os-line;
-    background: linear-gradient(to bottom, $os-line 1px, transparent 1px) 0 0 / 100% 50% repeat-y;
+    background: linear-gradient(to bottom, $os-line 1px, transparent 1px) 0 0 / 100% 25% repeat-y;
+  }
+  .os-axis.right { text-align: left; }
+  // households that ordered: a dashed line over the bars, on the right axis
+  .os-bars { position: relative; }
+  .os-line {
+    position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible;
+    polyline { fill: none; stroke: $os-ink; stroke-width: 1.5px; stroke-dasharray: 5 3; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
   }
   // one pair of bars per order: items a case arrived for, people who got some
   .os-col {
@@ -93,6 +100,7 @@ $os-radius: 10px;
     margin-right: 14px; white-space: nowrap;
     i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; background: $os-green; }
     &.people i { background: $os-blue; }
+    &.line i { width: 18px; height: 0; border-radius: 0; background: none; border-top: 2px dashed $os-ink; vertical-align: 3px; }
   }
   .os-caption { margin: 6px 0 0; font-size: 12px; color: $os-muted; }
 
@@ -106,6 +114,32 @@ $os-radius: 10px;
     tbody th small { display: block; font-size: 11px; font-weight: normal; }
     tr.current td { font-weight: 600; }
     td.none { text-align: center; color: $os-muted; }
+  }
+
+  // ---- households: one row each, best first --------------------------------------------
+  .os-households {
+    h2 { font-size: 13px; margin: 0; font-weight: 600; }
+    .os-caption { margin: 2px 0 6px; }
+    .os-caption:last-child { margin: 6px 0 0; }
+    .os-hh-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 4px 8px 4px 0; text-align: right; border-top: 1px solid $os-line; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    thead th {
+      border-top: 0; font-size: 11px; font-weight: 600; color: $os-muted; text-transform: uppercase; letter-spacing: 0.03em; cursor: pointer; user-select: none;
+      &.sorted { color: $os-ink; }
+      b { margin-left: 2px; }
+    }
+    .c-rank { text-align: left; width: 34px; padding-left: 8px; border-left: 4px solid transparent; color: $os-muted; }
+    .c-name { text-align: left; font-weight: 600; white-space: normal; }
+    .c-share { width: 110px; text-align: left; strong { display: inline-block; width: 40px; } .os-meter { display: inline-block; width: 56px; vertical-align: 1px; margin: 0; } }
+    .c-out { color: $os-muted; }
+    .c-orders small { font-size: 11px; }
+    thead th { white-space: normal; vertical-align: bottom; }
+    tr.top .c-rank { border-left-color: $os-green; }
+    tr.bottom .c-rank { border-left-color: $os-red; }
+    tr.mine { background: $os-amber-bg; }
+    tr.unranked { td, th { color: $os-muted; font-weight: normal; } .os-meter i { background: darken($os-track, 25%); } }
+    em { font-style: normal; font-size: 11px; font-weight: 600; color: darken($os-amber, 20%); margin-left: 4px; }
   }
 
   // ---- articles ----------------------------------------------------------------------
@@ -159,6 +193,9 @@ $os-radius: 10px;
   .os .os-demand { flex: 1 1 100% !important; span { display: inline; } }
   .os .os-result { margin-top: 6px; }
   .os .os-period { flex: 1 1 140px; }
+  // the households table: the percentage without its meter, and no order count
+  .os .os-households .c-share { width: auto; .os-meter { display: none; } }
+  .os .os-households th, .os .os-households td { padding-right: 6px; }
   // the comparison table: drop the item count so the period column has room
   .os .os-compare th:nth-child(3), .os .os-compare td:nth-child(3):not(.none) { display: none; }
   .os .os-compare th:first-child { width: 45%; }

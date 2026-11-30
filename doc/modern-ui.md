@@ -728,7 +728,12 @@ member how past orders of a supplier went over the last 1 to 24 months (12 by de
 orders counted, the share of wanted items filled order by order, and the
 articles sorted into certain / likely / unlikely by the share of the
 wanted amount members received. Articles ordered fewer than 3 times and those
-sold singly are listed apart. Read-only: `OrderStatsController`,
+sold singly are listed apart. A "How households fare" table lists every household by
+the share of its requests (an article wanted on an order) it received some of,
+with the misses split into case not filled (too little demand), ran out, and
+supplier out of stock (counted apart), plus orders taken part in, items per
+order and the average order value; households with fewer than 10 requests
+on 3 orders are listed unranked. Read-only: `OrderStatsController`,
 `OrderStatsSerializer` (definitions in its header), `order_stats_app.js`,
 `order_stats_app.scss`. Existing files touched: one route, one navigation
 item, one dashboard shortcut, the two sprockets manifests.

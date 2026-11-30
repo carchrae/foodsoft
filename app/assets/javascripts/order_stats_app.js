@@ -54,9 +54,32 @@
     history: 'Order by order',
     keyArrived: 'wanted items a case arrived for',
     keyPeople: 'people who got some',
+    keyHouseholds: 'households that ordered (right axis)',
     historyRange: function (from, to) { return from + ' to ' + to; },
-    historyTip: function (o) { return o.day_human + ': a case arrived for ' + (o.filled + o.partly) + ' of ' + o.times + ' wanted items (' + pct(o.filled + o.partly, o.times) + '%); of ' + o.people + ' requests (one per household and item), ' + o.served + ' got some (' + pct(o.served, o.people) + '%)'; },
+    historyTip: function (o) { return o.day_human + ': a case arrived for ' + (o.filled + o.partly) + ' of ' + o.times + ' wanted items (' + pct(o.filled + o.partly, o.times) + '%); of ' + o.people + ' requests (one per household and item), ' + o.served + ' got some (' + pct(o.served, o.people) + '%)' + (o.households ? '; ' + o.households + (o.households === 1 ? ' household' : ' households') + ' ordered' : ''); },
     historyOlder: function (n) { return 'the ' + n + ' most recent orders'; },
+    hh: {
+      title: 'How households fare',
+      intro: 'Of the items a household ordered, how often it got some. An item is one article wanted on one order. A miss is either too little demand to fill a case, or a case that ran out before the household\'s turn. Items the supplier was out of stock on are counted apart and do not affect the percentage.',
+      cols: [
+        { key: 'rank', label: '#', tip: 'Rank by the share of items ordered that the household got some of' },
+        { key: 'name', label: 'Household' },
+        { key: 'share', label: 'Got some', tip: 'Share of the items ordered that the household received some of' },
+        { key: 'requests', label: 'Items ordered', tip: 'Articles wanted, counted once per order (without those the supplier was out of)' },
+        { key: 'no_case', label: 'Case not filled', tip: 'Too little demand to fill a case, so none was ordered' },
+        { key: 'short', label: 'Ran out', tip: 'A case came but ran out before the household\'s turn' },
+        { key: 'out', label: 'Supplier out', tip: 'A case was ordered but the supplier did not send it. Not counted in the percentage.' },
+        { key: 'orders', label: 'Orders', tip: 'Orders the household ordered something on, of all the orders in the period' },
+        { key: 'per_order', label: 'Items / order', tip: 'Items ordered per order, on average' },
+        { key: 'avg_value', label: 'Avg order', tip: 'What the household\'s orders came to on average: the value of what it received' }
+      ],
+      yours: 'yours',
+      regular: function (g) { return g.min_requests + ' items or more' + (g.min_orders > 1 ? ' on at least ' + g.min_orders + ' orders' : ''); },
+      note: function (g) {
+        return g.ranked + ' households are ranked (' + this.regular(g) + ')' + (g.median == null ? '.' : '; the one in the middle got some of ' + g.median + '% of its items.') +
+          (g.list.length > g.ranked ? ' The others ordered too little to rank.' : '');
+      }
+    },
     certain: 'Certain',
     certainHint: 'a case arrived at least 9 times out of 10',
     likely: 'Likely',
@@ -106,6 +129,12 @@
 
   function pct(part, whole) { return whole ? Math.round(100 * part / whole) : 0; }
 
+  // 1st, 2nd, 3rd, 4th, 11th, 21st
+  function ordinal(n) {
+    var t = n % 100, o = n % 10;
+    return n + (t >= 11 && t <= 13 ? 'th' : (o === 1 ? 'st' : (o === 2 ? 'nd' : (o === 3 ? 'rd' : 'th'))));
+  }
+
   function round1(x) { return Math.abs(x - Math.round(x)) < 0.05 ? String(Math.round(x)) : x.toFixed(1); }
 
   var OrderStatsApp = {
@@ -117,12 +146,15 @@
         loading: true,
         error: false,
         months: null,
+        currency: '',
         from: null,
         to: null,
         periods: [],
         suppliers: [],
         supplierId: null,
         search: '',
+        hhSort: 'rank',        // households table: column and direction
+        hhDesc: false,
         sort: 'name',          // within each group: name | arrived | covered | times | recent
         open: {}               // collapsible sections the member opened, by key
       };
@@ -198,6 +230,26 @@
         return c;
       },
 
+      // every household, ranked ones first; a click on a column heading re-sorts
+      households: function () {
+        var g = this.supplier && this.supplier.households;
+        if (!g || !g.list) return [];
+        var key = this.hhSort, dir = this.hhDesc ? -1 : 1;
+        var rows = g.list.map(function (h, i) {
+          return { h: h, i: i, per_order: h.orders ? h.requests / h.orders : 0, share: h.requests ? h.served / h.requests : 0, top: h.rank === 1, bottom: h.rank && h.rank === g.ranked && g.ranked > 1 };
+        });
+        if (key === 'rank' && !this.hhDesc) return rows;
+        function val(r) { return key === 'share' || key === 'per_order' ? r[key] : (key === 'rank' ? r.i : r.h[key]); }
+        return rows.sort(function (x, y) {
+          var a = val(x), b = val(y);
+          return dir * (key === 'name' ? String(a).localeCompare(String(b)) : a - b) || x.i - y.i;
+        });
+      },
+      householdsNote: function () {
+        var g = this.supplier && this.supplier.households;
+        return g ? T.hh.note(g) : '';
+      },
+
       history: function () {
         if (!this.supplier) return [];
         var orders = this.supplier.orders.filter(function (o) { return o.times > 0; });
@@ -216,9 +268,21 @@
             last = i;
           }
           o.day_human = humanDay(o.day);
-          return { id: o.id, pct: 100 * (o.filled + o.partly) / o.times, people: o.people ? 100 * o.served / o.people : 0, tip: T.historyTip(o),
+          return { id: o.id, households: o.households || 0, pct: 100 * (o.filled + o.partly) / o.times, people: o.people ? 100 * o.served / o.people : 0, tip: T.historyTip(o),
             label: label };
         });
+      },
+
+      // the households that ordered, as a line over the bars on its own scale (right axis):
+      // {max, ticks, points, viewBox, style}; the scale tops out at a number whose quarters are whole
+      householdLine: function () {
+        var h = this.history, n = h.length;
+        var most = Math.max.apply(null, h.map(function (o) { return o.households; }).concat([0]));
+        if (!most || n < 2) return null;
+        var step = most <= 40 ? 4 : (most <= 100 ? 20 : 40), max = Math.ceil(most / step) * step;
+        var points = h.map(function (o, i) { return (i + 0.5) + ',' + (100 - 100 * o.households / max).toFixed(1); }).join(' ');
+        // the columns stop growing at 34px (plus the 3px gap), and the line must stop with them
+        return { max: max, ticks: [max, max * 3 / 4, max / 2, max / 4, 0], points: points, viewBox: '0 0 ' + n + ' 100', style: { maxWidth: (n * 37 - 3) + 'px' } };
       },
 
       historyCaption: function () {
@@ -274,6 +338,7 @@
               s.split = !s.kind && self.suppliers.some(function (o) { return o.kind && o.name === s.name; });
             });
             self.months = json.months;
+            self.currency = json.currency || '';
             self.from = json.from;
             self.to = json.to;
             self.periods = json.periods || [];
@@ -291,12 +356,22 @@
           .catch(function () { self.loading = false; self.error = true; });
       },
 
+      // a first click sorts numbers from the highest down, names and rank from the top
+      sortHouseholds: function (key) {
+        if (this.hhSort === key) { this.hhDesc = !this.hhDesc; return; }
+        this.hhSort = key;
+        this.hhDesc = key !== 'rank' && key !== 'name';
+      },
+
       changePeriod: function (e) { this.load(+e.target.value); },
 
       share: function (n) { return pct(n, this.counts.known); },
 
       visible: function (s) { return !s.collapsible || !!this.open[s.key] || !!this.search; },
       toggle: function (s) { this.open[s.key] = !this.open[s.key]; },
+
+      perOrder: function (x) { return x.toFixed(1); },
+      money: function (v) { return v == null ? '' : this.currency + Number(v).toFixed(2); },
 
       asPct: function (x) { return Math.round(x * 100); },
 
@@ -347,22 +422,49 @@
       '    <section class="os-card os-history" v-if="history.length > 1">' +
       '      <h2>{{ T.history }}</h2>' +
       '      <div class="os-chart">' +
-      '        <div class="os-axis"><span>100%</span><span>50%</span><span>0%</span></div>' +
+      '        <div class="os-axis"><span>100%</span><span>75%</span><span>50%</span><span>25%</span><span>0%</span></div>' +
       '        <div class="os-plot">' +
       '        <div class="os-bars">' +
       '          <div class="os-col" v-for="o in history" :key="o.id" :title="o.tip" tabindex="0" :aria-label="o.tip">' +
       '            <div class="os-col-fill" :style="{ height: o.pct + \'%\' }"></div>' +
       '            <div class="os-col-fill people" :style="{ height: o.people + \'%\' }"></div>' +
       '          </div>' +
+      '          <svg class="os-line" v-if="householdLine" :viewBox="householdLine.viewBox" :style="householdLine.style" preserveAspectRatio="none" aria-hidden="true"><polyline :points="householdLine.points"></polyline></svg>' +
       '        </div>' +
       '        <div class="os-dates" aria-hidden="true"><span v-for="o in history" :key="o.id"><i v-if="o.label">{{ o.label }}</i></span></div>' +
       '        </div>' +
+      '        <div class="os-axis right" v-if="householdLine" aria-hidden="true"><span v-for="t in householdLine.ticks" :key="t">{{ t }}</span></div>' +
       '      </div>' +
       '      <p class="os-caption">' +
       '        <span class="os-key"><i></i>{{ T.keyArrived }}</span>' +
       '        <span class="os-key people"><i></i>{{ T.keyPeople }}</span>' +
+      '        <span class="os-key line" v-if="householdLine"><i></i>{{ T.keyHouseholds }}</span>' +
       '        <span>{{ historyCaption }}</span>' +
       '      </p>' +
+      '    </section>' +
+      '    <section class="os-card os-households" v-if="households.length">' +
+      '      <h2>{{ T.hh.title }}</h2>' +
+      '      <p class="os-caption">{{ T.hh.intro }}</p>' +
+      '      <div class="os-hh-wrap"><table>' +
+      '        <thead><tr>' +
+      '          <th v-for="c in T.hh.cols" :key="c.key" :class="[\'c-\' + c.key, { sorted: hhSort === c.key }]" :title="c.tip" @click="sortHouseholds(c.key)">{{ c.label }}<b v-if="hhSort === c.key">{{ hhDesc ? \'▾\' : \'▴\' }}</b></th>' +
+      '        </tr></thead>' +
+      '        <tbody>' +
+      '          <tr v-for="r in households" :key="r.h.name" :class="{ mine: r.h.mine, unranked: !r.h.rank, top: r.top, bottom: r.bottom }">' +
+      '            <td class="c-rank">{{ r.h.rank || \'–\' }}</td>' +
+      '            <th class="c-name">{{ r.h.name }} <em v-if="r.h.mine">{{ T.hh.yours }}</em></th>' +
+      '            <td class="c-share"><strong>{{ r.h.requests ? asPct(r.share) + \'%\' : \'–\' }}</strong><div class="os-meter"><i :style="width(r.share)"></i></div></td>' +
+      '            <td class="c-requests">{{ r.h.requests }}</td>' +
+      '            <td class="c-no_case">{{ r.h.no_case || \'\' }}</td>' +
+      '            <td class="c-short">{{ r.h.short || \'\' }}</td>' +
+      '            <td class="c-out">{{ r.h.out || \'\' }}</td>' +
+      '            <td class="c-orders">{{ r.h.orders }} <small>of {{ supplier.households.orders }}</small></td>' +
+      '            <td class="c-per_order">{{ perOrder(r.per_order) }}</td>' +
+      '            <td class="c-avg_value">{{ money(r.h.avg_value) }}</td>' +
+      '          </tr>' +
+      '        </tbody>' +
+      '      </table></div>' +
+      '      <p class="os-caption">{{ householdsNote }}</p>' +
       '    </section>' +
       '    <section class="os-card os-compare" v-if="comparison.length > 1">' +
       '      <h2>{{ T.compare }}</h2>' +

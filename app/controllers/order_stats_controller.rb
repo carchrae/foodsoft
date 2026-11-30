@@ -11,6 +11,6 @@ class OrderStatsController < ApplicationController
   end
 
   def data
-    render json: OrderStatsSerializer.new(params[:months])
+    render json: OrderStatsSerializer.new(params[:months], current_user.ordergroup)
   end
 end
