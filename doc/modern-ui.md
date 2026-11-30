@@ -731,8 +731,8 @@ wanted amount members received. Articles ordered fewer than 3 times and those
 sold singly are listed apart. A "How households fare" table lists every household by
 the share of its requests (an article wanted on an order) it received some of,
 with the misses split into case not filled (too little demand), ran out, and
-supplier out of stock (counted apart), plus orders taken part in, items per
-order and the average order value; households with fewer than 10 requests
+supplier out of stock (counted apart), plus orders taken part in, items ordered
+and received per order and the average order value; households with fewer than 10 requests
 on 3 orders are listed unranked. Read-only: `OrderStatsController`,
 `OrderStatsSerializer` (definitions in its header), `order_stats_app.js`,
 `order_stats_app.scss`. Existing files touched: one route, one navigation

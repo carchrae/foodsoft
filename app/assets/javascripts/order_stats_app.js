@@ -70,7 +70,8 @@
         { key: 'short', label: 'Ran out', tip: 'A case came but ran out before the household\'s turn' },
         { key: 'out', label: 'Supplier out', tip: 'A case was ordered but the supplier did not send it. Not counted in the percentage.' },
         { key: 'orders', label: 'Orders', tip: 'Orders the household ordered something on, of all the orders in the period' },
-        { key: 'per_order', label: 'Items / order', tip: 'Items ordered per order, on average' },
+        { key: 'got_per_order', label: 'Received / order', tip: 'Items the household received some of per order, on average' },
+        { key: 'per_order', label: 'Ordered / order', tip: 'Items the household asked for per order, on average' },
         { key: 'avg_value', label: 'Avg order', tip: 'What the household\'s orders came to on average: the value of what it received' }
       ],
       yours: 'yours',
@@ -236,10 +237,10 @@
         if (!g || !g.list) return [];
         var key = this.hhSort, dir = this.hhDesc ? -1 : 1;
         var rows = g.list.map(function (h, i) {
-          return { h: h, i: i, per_order: h.orders ? h.requests / h.orders : 0, share: h.requests ? h.served / h.requests : 0, top: h.rank === 1, bottom: h.rank && h.rank === g.ranked && g.ranked > 1 };
+          return { h: h, i: i, per_order: h.orders ? h.requests / h.orders : 0, got_per_order: h.orders ? h.served / h.orders : 0, share: h.requests ? h.served / h.requests : 0, top: h.rank === 1, bottom: h.rank && h.rank === g.ranked && g.ranked > 1 };
         });
         if (key === 'rank' && !this.hhDesc) return rows;
-        function val(r) { return key === 'share' || key === 'per_order' ? r[key] : (key === 'rank' ? r.i : r.h[key]); }
+        function val(r) { return key === 'share' || key === 'per_order' || key === 'got_per_order' ? r[key] : (key === 'rank' ? r.i : r.h[key]); }
         return rows.sort(function (x, y) {
           var a = val(x), b = val(y);
           return dir * (key === 'name' ? String(a).localeCompare(String(b)) : a - b) || x.i - y.i;
@@ -459,6 +460,7 @@
       '            <td class="c-short">{{ r.h.short || \'\' }}</td>' +
       '            <td class="c-out">{{ r.h.out || \'\' }}</td>' +
       '            <td class="c-orders">{{ r.h.orders }} <small>of {{ supplier.households.orders }}</small></td>' +
+      '            <td class="c-got_per_order">{{ perOrder(r.got_per_order) }}</td>' +
       '            <td class="c-per_order">{{ perOrder(r.per_order) }}</td>' +
       '            <td class="c-avg_value">{{ money(r.h.avg_value) }}</td>' +
       '          </tr>' +
