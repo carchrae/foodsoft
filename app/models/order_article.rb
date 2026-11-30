@@ -138,6 +138,26 @@ class OrderArticle < ApplicationRecord
     end
   end
 
+  # Tax rounding error: members pay tax rounded to the cent on every unit of a
+  # divided case, the supplier charges tax on the case (or on the whole invoice).
+  # Positive when members paid more tax than the supplier charged, negative when less.
+  def tax_rounding_error
+    return 0 if price.tax.to_f == 0
+
+    quantity = group_orders_sum[:quantity]
+    price_rounding = calculate_rounding_error(total_supplier_charge, quantity) * quantity
+    supplier_net = quantity * price.price - price_rounding
+    quantity * price.tax_cost - supplier_net * price.tax / 100
+  end
+
+  # The supplier rounds tax too (per case, per line or per invoice), which can
+  # move the invoice by up to half a cent per taxed case.
+  def tax_rounding_slack
+    return 0 if price.tax.to_f == 0 || group_orders_sum[:quantity] == 0
+
+    [units.to_f.ceil, 1].max * 0.005
+  end
+
   # price rounding error, since we round to the nearest cent/penny
   def price_rounding_error
     cost_per = price.supplier_price / price.unit_quantity

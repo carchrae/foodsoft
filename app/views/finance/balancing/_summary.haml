@@ -1,7 +1,13 @@
 - total_ordered = order.sum(:gross_price_supplier)
-- rounding_error = order.sum(:rounding_error)
+-# tax is rounded per unit for members but per case (or invoice) by the supplier,
+-# so that difference is counted with the cent rounding of the prices
+- tax_rounding_error = order.sum(:tax_rounding_error)
+- rounding_error = order.sum(:rounding_error) + tax_rounding_error
+- rounding_slack = 0.01 + order.sum(:tax_rounding_slack)
+- rounding_label = (rounding_error < 0 ? '- ' : '+ ') + number_to_currency(rounding_error.abs)
+- rounding_title = "this amount comes from rounding prices up to the cent and from rounding tax on each unit of a divided case"
 - total_deposit = order.sum(:deposit)
-- total_tax = order.sum(:tax)
+- total_tax = order.sum(:tax) - tax_rounding_error
 -# net_paid_by_members = order.sum(:net)
 -# total_paid_by_members = net_paid_by_members+total_deposit+total_tax
 - total_paid_by_members  = order.group_orders.sum('price')
@@ -19,9 +25,9 @@
       %td= t('.groups_amount')
       %td.numeric= number_to_currency(net_paid_by_members-rounding_error)
       %td.numeric
-        %abbr{title: "plus this amount from rounding-up to cent"}
-          = '+ ' + number_to_currency(rounding_error)
-    - supplier_price_correct = !@order.invoice || number_to_currency(total_ordered) == number_to_currency(@order.invoice.net_amount-(total_deposit+total_tax))
+        %abbr{title: rounding_title}
+          = rounding_label
+    - supplier_price_correct = !@order.invoice || (total_ordered - (@order.invoice.net_amount-(total_deposit+total_tax))).abs < rounding_slack
     %tr{ style: supplier_price_correct  ? "" : "color:red;font-weight: bold" }
       %td Supplier Price:
       %td.numeric= number_to_currency(total_ordered)
@@ -39,10 +45,11 @@
       %td
         %abbr{title: "This should be 0.  If it is not, please add a note indicating why the order isn't balanced.  Please also keep in mind that a zero (or close to zero) result does not indicate the prices are correct - but a non-zero balance indicates that there is a problem with the amount charged to members"}
           Difference:
-      %td.numeric= number_to_currency((total_paid_by_members-(total_ordered+total_deposit+total_tax)).round(2)-rounding_error.round(2))
+      - difference = (total_paid_by_members-(total_ordered+total_deposit+total_tax)-rounding_error).round(2)
+      %td.numeric= number_to_currency(difference.zero? ? 0 : difference)
       %td.numeric
-        %abbr{title: "plus this amount from rounding-up to cent"}
-          = '+ ' + number_to_currency(rounding_error)
+        %abbr{title: rounding_title}
+          = rounding_label
     - if @order.invoice
       %tr
         %td
@@ -51,15 +58,15 @@
         %td= t('.groups_amount')
         %td.numeric= number_to_currency(total_paid_by_members-rounding_error)
         %td.numeric
-          %abbr{title: "plus this amount from rounding-up to cent"}
-            = '+ ' + number_to_currency(rounding_error)
+          %abbr{title: rounding_title}
+            = rounding_label
       %tr
         %td Net Charge:
         %td.numeric= number_to_currency @order.invoice.net_amount
       - order_profit_with_markup = order.profit
       - order_profit_without_markup = order.profit(:without_markup => true)
-      - zero_balance = (order_profit_without_markup-rounding_error).abs < 0.01
-      - zero_balance_with_markup = (order_profit_with_markup-rounding_error).abs < 0.01
+      - zero_balance = (order_profit_without_markup-rounding_error).abs < rounding_slack
+      - zero_balance_with_markup = (order_profit_with_markup-rounding_error).abs < rounding_slack
       - without_markup = zero_balance ? number_to_currency(0) : number_to_currency(order_profit_without_markup-rounding_error)
       - with_markup = zero_balance_with_markup ? number_to_currency(0) : number_to_currency(order_profit_with_markup-rounding_error)
       %tr{ style: zero_balance ? "" : "color:red;font-weight: bold" }
@@ -68,8 +75,8 @@
           %small= t('.without_extra_charge')
         %td.numeric= without_markup
         %td.numeric
-          %abbr{title: "plus this amount from rounding-up to cent"}
-            = '+ ' + number_to_currency(rounding_error)
+          %abbr{title: rounding_title}
+            = rounding_label
       - unless with_markup == without_markup
         %tr
           %td

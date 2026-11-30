@@ -191,7 +191,7 @@ class Order < ApplicationRecord
   # :fc, guess what...
   def sum(type = :gross)
     total = 0
-    a = [:net, :gross, :fc, :gross_price_supplier, :rounding_error, :tax, :deposit]
+    a = [:net, :gross, :fc, :gross_price_supplier, :rounding_error, :tax_rounding_error, :tax_rounding_slack, :tax, :deposit]
     if a.include?(type)
       for oa in order_articles.ordered.includes(:article, :article_price)
         quantity = oa.group_orders_sum[:quantity] # oa.units * oa.price.unit_quantity
@@ -207,6 +207,10 @@ class Order < ApplicationRecord
         when :rounding_error
           total += oa.calculate_rounding_error(oa.total_supplier_charge, oa.group_orders_sum[:quantity]) * oa.group_orders_sum[:quantity]
           # total += quantity * oa.price_rounding_error
+        when :tax_rounding_error
+          total += oa.tax_rounding_error
+        when :tax_rounding_slack
+          total += oa.tax_rounding_slack
         when :tax
           total += quantity * oa.price.tax_cost
         when :deposit
