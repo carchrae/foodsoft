@@ -28,6 +28,7 @@
 //= require order_copy_app
 //= require order_manage_app
 //= require order_stats_app
+//= require recurring_orders_app
 
 $.fn.select2.defaults.set('theme', 'bootstrap');
 

@@ -1,0 +1,11 @@
+-# Recurring orders. Rendered client-side by recurring_orders_app.js from data-url.
+- title 'Recurring orders', false
+- content_for :head do
+  :javascript
+    document.documentElement.className += ' fs-modern';
+#recurring-orders-app{data: {url: data_recurring_orders_path, home: root_path}}
+  .ro-boot
+    %p.muted Loading…
+    %noscript
+      .alert.alert-danger This page needs JavaScript.
+= render 'ordering/vue_runtime', boot_selector: '.ro-boot', fallback_url: root_path

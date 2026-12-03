@@ -737,3 +737,72 @@ on 3 orders are listed unranked. Read-only: `OrderStatsController`,
 `OrderStatsSerializer` (definitions in its header), `order_stats_app.js`,
 `order_stats_app.scss`. Existing files touched: one route, one navigation
 item, one dashboard shortcut, the two sprockets manifests.
+
+## Recurring orders
+
+`/f/recurring_orders` (Orders > Recurring orders) lets a household list things
+it wants on every order of a supplier. When an order opens, each item finds
+the matching article and adds it to the household's order.
+
+* **What an item looks for.** Words, not an article: the supplier relists rows
+  and changes growers, pack sizes and names from order to order. The first
+  word is the product ("POTATO") and must start the article's name; any other
+  ticked word ("RUSSET", "4/5") must appear in it. A word entered under
+  "but not…" must not appear ("ONION, not GREEN" skips green onions); it is
+  stored with a minus in front (`['ONION', '-GREEN']`). Plurals are folded.
+  Packaging, grade, pack size and unit are not matched unless ticked.
+  The product has to start the name when it started the name of the article
+  the item was set up from (produce lists). When a later word is ticked
+  instead, as on Purity's list where a brand code comes first ("ANIT OATS
+  HULD GRTS", product OATS), it may be anywhere in the name.
+* **Which orders.** Every order of the supplier, or only those whose note
+  contains a word the item names ("Produce"), for suppliers with several
+  kinds of order. The editor offers the first lines of the supplier's recent
+  order notes.
+* **Alternatives in order of preference** ("POTATO RUSSET, then POTATO RED").
+  The first choice with an article that fits the amount and the price limit
+  wins. Among several fitting one choice: the same row as the article the item
+  was set up from, then the same supplier code, the most words in common,
+  the cheapest.
+* **Amount** is quantity + tolerance ("At least" / "Up to") in units of the
+  article the item was set up from. When the pack differs it is carried over
+  by weight: the fewest units that reach the minimum, never over the maximum
+  (one unit heavier than the maximum is not added). A unit's weight comes from
+  the unit ("5LB", "500g") or, for things sold by count, from the "$x per lb"
+  note of the Discovery produce import (price / price per lb). Without a
+  weight on both sides the unit has to be the same.
+* **Price limit**, compared per pound when the weight is known, else per unit:
+  the household's default percentage over the price at set-up, or the item's
+  own. The item's own limit is one stored value (a percentage over the price
+  at set-up); the editor shows it as a percentage and as dollars, and typing
+  in either box sets the other. "Let the price follow each order" moves
+  the reference price to what the item cost at each new order. The editor
+  shows the price range of the past year for the chosen words, a suggested
+  percentage (lets 9 in 10 of those through) and what the item would have
+  picked on each finished order.
+* **Preview and automatic mode.** Off (the default) the page only shows what
+  each open order would get, with "Add these to the order now" per order. On
+  ("Add my items automatically", after a confirm that lists what goes in right
+  away) the items are added to the open orders and to every new order.
+  An item is added to an order once: remove it from the order and it stays
+  out. An article the household already ordered that fits an item counts as done.
+* Adding goes through `GroupOrder#save_ordering_changes!` with the balance
+  check; when credit is short the items are tried one by one. The "order
+  saved" email carries what was added and what was not, and why.
+
+Code: `RecurringMatch` (matching, plain Ruby, no database), `RecurringOrder`
+(the items, plan, apply, history), `RecurringOrdersController`,
+`RecurringOrdersSerializer`, `RecurringOrderJob`, `recurring_orders_app.js`,
+`recurring_orders_app.scss`, `recurring_orders/show.html.haml`. The items live
+in the ordergroup's settings (`settings.recurring_orders`), so there is no
+table and no migration. Existing files touched: one route block, one
+navigation item, the two sprockets manifests, and one line in `Order`
+(`after_commit on: :create`, which queues `RecurringOrderJob` for when the
+order starts plus two minutes).
+
+Needs the Resque worker and scheduler for new orders (the dev stack runs
+neither, so there only the page's own adding works). Not covered: specs;
+orders whose articles are added after they open (the items are not looked
+for again unless the household saves its items or presses the button);
+suppliers whose names start with a brand code (Purity: "ANIT OATS…"), where
+the first word is not the product.

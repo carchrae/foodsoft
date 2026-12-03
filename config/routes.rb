@@ -109,6 +109,14 @@ Foodsoft::Application.routes.draw do
       get :data
     end
 
+    # Recurring orders (Vue): items a household wants on every order. See RecurringOrdersController.
+    resource :recurring_orders, only: [:show, :update], controller: :recurring_orders do
+      get :data
+      get :articles
+      post :history
+      post :apply
+    end
+
     resources :group_order_articles
 
     resources :order_comments, only: [:new, :create]

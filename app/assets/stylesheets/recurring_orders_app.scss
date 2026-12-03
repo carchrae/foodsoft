@@ -1,0 +1,161 @@
+// Styles for the recurring orders page (recurring_orders_app.js). Scoped under
+// .ro so nothing leaks into the classic pages. Same palette as the other modern pages.
+
+$ro-green: #78b74e;
+$ro-green-dark: #468847;
+$ro-green-bg: #dff0d8;
+$ro-red: #b94a48;
+$ro-red-bg: #f2dede;
+$ro-amber: #c09853;
+$ro-amber-bg: #fcf8e3;
+$ro-blue: #3a6ea5;
+$ro-blue-bg: #e8f0f8;
+$ro-ink: #333;
+$ro-muted: #777;
+$ro-line: #e5e5e5;
+$ro-radius: 10px;
+
+.ro {
+  color: $ro-ink;
+  // every modern page: at most 1000px wide, centred
+  max-width: 1000px;
+  margin-left: auto;
+  margin-right: auto;
+  padding-bottom: 60px;
+
+  *, *:before, *:after { box-sizing: border-box; }
+  small { color: $ro-muted; }
+  // the layout draws a rule above every section
+  section { border: 0; margin: 0; padding: 0; }
+
+  .ro-titlebar { display: flex; align-items: center; gap: 10px; padding-top: 8px; }
+  .ro-back { flex: 0 0 auto; color: $ro-green-dark; font-weight: 600; text-decoration: none; padding: 6px 8px 6px 0; &:hover { text-decoration: underline; } }
+  .ro-title { flex: 1 1 auto; font-size: 20px; line-height: 1.2; margin: 0; }
+  .ro-intro { margin: 6px 0 12px; font-size: 13px; color: $ro-muted; }
+  .ro-h2 { font-size: 17px; line-height: 1.2; margin: 22px 0 8px; }
+  .ro-h2-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 22px 0 8px; .ro-h2 { margin: 0; } }
+  .ro-h3 { font-size: 14px; line-height: 1.2; margin: 16px 0 6px; color: $ro-ink; small { font-weight: normal; } }
+  .ro-empty { color: $ro-muted; font-style: italic; margin: 6px 0 12px; }
+  .ro-hint { font-size: 12px; color: $ro-muted; margin: 0 0 8px; }
+
+  .ro-card { background: #fff; border: 1px solid $ro-line; border-radius: $ro-radius; padding: 12px 14px; margin: 0 0 10px; }
+
+  .ro-chip { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; font-style: normal; font-weight: 600; line-height: 18px; background: #eee; color: $ro-muted; white-space: nowrap; }
+  .ro-chip-add, .ro-chip-have { background: $ro-green-bg; color: $ro-green-dark; }
+  .ro-chip-price, .ro-chip-big, .ro-chip-unit { background: $ro-amber-bg; color: darken($ro-amber, 15%); }
+  .ro-chip-none, .ro-chip-done, .ro-chip-paused { background: #eee; color: $ro-muted; }
+  .ro-chip-choice { background: $ro-blue-bg; color: $ro-blue; }
+
+  // ---- mode ------------------------------------------------------------------
+  .ro-mode { border-left: 4px solid #ccc; }
+  .ro-mode-on { border-left-color: $ro-green; background: lighten($ro-green-bg, 6%); }
+  .ro-switch { display: flex; align-items: flex-start; gap: 12px; margin: 0; cursor: default;
+    span { flex: 1 1 auto; min-width: 0; } strong { display: block; font-size: 15px; } small { display: block; font-size: 13px; } }
+  .ro-toggle { flex: 0 0 auto; position: relative; width: 52px; height: 30px; padding: 0; border: 0; border-radius: 15px; background: #bbb; cursor: pointer; transition: background .15s;
+    i { position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.3); transition: left .15s; }
+    &.on { background: $ro-green; i { left: 25px; } }
+    &:disabled { opacity: .6; cursor: default; } }
+  .ro-default { margin-top: 10px; padding-top: 10px; border-top: 1px solid $ro-line; font-size: 13px; }
+  .ro-num { width: 64px; height: 30px; margin: 0 4px; padding: 0 6px; font-size: 16px; text-align: right; border: 1px solid #ccc; border-radius: 6px; box-shadow: none; }
+  .ro-num-wide { width: 80px; }
+
+  // ---- preview -----------------------------------------------------------------
+  .ro-order-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 6px;
+    a { color: $ro-green-dark; font-weight: 600; white-space: nowrap; } }
+  .ro-rows { list-style: none; margin: 0; padding: 0; }
+  .ro-row { display: flex; gap: 12px; padding: 8px 0 8px 10px; border-top: 1px solid $ro-line; border-left: 4px solid #ddd; margin-left: -14px; padding-left: 10px; }
+  .ro-row.ro-add, .ro-row.ro-have { border-left-color: $ro-green; }
+  .ro-row.ro-price, .ro-row.ro-big, .ro-row.ro-unit { border-left-color: $ro-amber; }
+  .ro-row-item { flex: 0 0 34%; min-width: 0; font-weight: 600; font-size: 13px; word-wrap: break-word; }
+  .ro-row-result { flex: 1 1 auto; min-width: 0; small { display: block; } .ro-chip { margin-right: 4px; } }
+  .ro-row-article { margin-top: 2px; }
+  .ro-order-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding-top: 10px; border-top: 1px solid $ro-line; font-weight: 600;
+    .muted { font-weight: normal; } }
+
+  // ---- items ---------------------------------------------------------------------
+  .ro-item { display: flex; align-items: center; gap: 12px; }
+  .ro-item-paused { opacity: .65; }
+  .ro-item-main { flex: 1 1 auto; min-width: 0; small { display: block; } }
+  .ro-item-words { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+  .ro-words b { display: inline-block; margin-right: 3px; padding: 1px 7px; border-radius: 4px; background: $ro-green-bg; color: $ro-green-dark; font-size: 13px; }
+  .ro-words b.ro-avoid { background: $ro-red-bg; color: $ro-red; }
+  .ro-then { font-size: 12px; color: $ro-muted; }
+  .ro-item-facts { margin: 4px 0 2px; font-size: 13px; }
+  .ro-item-actions { flex: 0 0 auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+  .ro-remove { color: $ro-red; }
+
+  .ro-log { list-style: none; margin: 0; padding: 0; font-size: 13px;
+    li { padding: 6px 0; border-top: 1px solid $ro-line; } small { display: block; } }
+
+  // ---- dialogs -------------------------------------------------------------------
+  .ro-backdrop { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 1050; background: rgba(0,0,0,.45); display: flex; align-items: flex-end; justify-content: center; }
+  .ro-modal { width: 100%; max-width: 720px; max-height: 94vh; overflow-y: auto; background: #fff; border-radius: $ro-radius $ro-radius 0 0; padding: 14px 16px 0; -webkit-overflow-scrolling: touch; }
+  .ro-modal-small { max-width: 480px; }
+  .ro-modal-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; .ro-h2 { margin: 0; } }
+  .ro-modal > .ro-h2:first-child { margin-top: 0; }
+  .ro-close { flex: 0 0 auto; width: 36px; height: 36px; border: 1px solid #ccc; border-radius: 50%; background: #fff; font-size: 20px; line-height: 1; cursor: pointer; }
+  .ro-modal-foot { position: sticky; bottom: 0; display: flex; justify-content: flex-end; gap: 8px; margin: 14px -16px 0; padding: 10px 16px; background: #fff; border-top: 1px solid $ro-line; }
+  .ro-confirm-list { margin: 0 0 10px 18px; li { margin-bottom: 4px; } small { display: block; } }
+
+  // picking the article
+  .ro-pick-controls { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+  .ro-select, .ro-search { height: 40px; margin: 0; padding: 0 12px; font-size: 16px; border: 1px solid #ccc; border-radius: 20px; background: #fff; color: $ro-ink; box-shadow: none; }
+  .ro-select { flex: 1 1 200px; min-width: 0; width: auto; }
+  .ro-search { flex: 2 1 260px; min-width: 0; width: auto; }
+  .ro-results { list-style: none; margin: 0; padding: 0;
+    li { border-top: 1px solid $ro-line; }
+    button { display: block; width: 100%; padding: 9px 4px; border: 0; background: none; text-align: left; cursor: pointer; &:hover { background: #f6f6f6; } }
+    small { display: block; } }
+  .ro-result-name { font-weight: 600; }
+
+  // the item
+  .ro-based { margin: 10px 0 0; padding: 8px 10px; background: #f6f6f6; border-radius: 8px; font-size: 13px; a { margin-left: 6px; color: $ro-green-dark; } }
+  .ro-choice { margin: 0 0 8px; padding: 8px 10px; border: 1px solid $ro-line; border-radius: 8px; }
+  .ro-choice-head { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 6px; font-size: 12px; font-weight: 600; color: $ro-muted;
+    a { margin-left: 10px; font-weight: normal; color: $ro-green-dark; } }
+  .ro-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .ro-word { min-height: 34px; padding: 4px 12px; border: 1px solid #ccc; border-radius: 17px; background: #fff; color: $ro-muted; font-size: 14px; cursor: pointer;
+    &.on { border-color: $ro-green; background: $ro-green-bg; color: $ro-green-dark; font-weight: 600; }
+    &.ro-word-spec, &.ro-word-pack, &.ro-word-grade { border-style: dashed; font-size: 12px; }
+    &.ro-word-avoid.on { border-color: $ro-red; background: $ro-red-bg; color: $ro-red; } }
+  .ro-avoid-input { max-width: 130px; border-style: dashed; }
+  .ro-word-input.ro-note-input { max-width: 220px; text-transform: none; }
+  .ro-word-input { flex: 1 1 110px; min-width: 90px; max-width: 180px; height: 34px; margin: 0; padding: 0 10px; font-size: 16px; border: 1px solid #ccc; border-radius: 17px; box-shadow: none; text-transform: uppercase;
+    &::placeholder { text-transform: none; font-size: 13px; } }
+
+  .ro-amounts { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px; margin-bottom: 6px; }
+  .ro-stepper { label { display: block; margin: 0 0 2px; font-size: 12px; color: $ro-muted; }
+    > div { display: flex; align-items: center; border: 1px solid #ccc; border-radius: 8px; overflow: hidden; }
+    button { width: 44px; height: 44px; border: 0; background: #f3f3f3; font-size: 22px; line-height: 1; cursor: pointer; }
+    b { min-width: 44px; text-align: center; font-size: 18px; } }
+  .ro-amount-unit { padding-bottom: 6px; font-weight: 600; small { display: block; font-weight: normal; } }
+
+  .ro-cost { margin: 0 0 4px; font-size: 13px; font-weight: 600; }
+  .ro-price-facts { margin: 0 0 6px; font-size: 13px; }
+  .ro-suggest { margin: 0 0 8px; font-size: 13px; color: $ro-blue; }
+  .ro-limits { label { display: block; margin: 0 0 6px; font-size: 14px; line-height: 30px; input[type=radio], input[type=checkbox] { margin: 0 6px 2px 0; } small { margin-left: 4px; } }
+    .ro-own small { display: block; margin: 0 0 0 22px; line-height: 1.3; }
+    .ro-follow { line-height: 1.3; margin-top: 10px; small { display: block; margin: 2px 0 0 22px; } } }
+
+  .ro-history { width: 100%; font-size: 13px; border-collapse: collapse;
+    td { padding: 5px 6px 5px 0; border-top: 1px solid $ro-line; vertical-align: top; small { display: block; } }
+    .ro-h-day { white-space: nowrap; color: $ro-muted; }
+    .ro-h-amount, .ro-h-price, .ro-h-cost { white-space: nowrap; text-align: right; }
+    .ro-h-price { color: $ro-muted; }
+    .ro-h-cost { padding-right: 0; font-weight: 600; }
+    tr.ro-hr-price td, tr.ro-hr-big td, tr.ro-hr-unit td { color: $ro-muted; small { color: darken($ro-amber, 15%); } } }
+
+  .ro-toast { position: fixed; left: 50%; bottom: 24px; z-index: 1100; transform: translateX(-50%); max-width: 90vw; padding: 10px 18px; border-radius: 22px; background: #333; color: #fff; font-size: 14px; box-shadow: 0 2px 10px rgba(0,0,0,.3); }
+  .ro-toast-bad { background: $ro-red; }
+}
+
+@media (min-width: 768px) {
+  .ro .ro-backdrop { align-items: center; padding: 20px; }
+  .ro .ro-modal { border-radius: $ro-radius; }
+}
+@media (max-width: 767px) {
+  .ro .ro-item { flex-direction: column; align-items: stretch; }
+  .ro .ro-item-actions { justify-content: flex-start; }
+  .ro .ro-row { flex-direction: column; gap: 2px; }
+  .ro .ro-row-item { flex-basis: auto; }
+}

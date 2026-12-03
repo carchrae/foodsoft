@@ -26,6 +26,8 @@ class Order < ApplicationRecord
 
   # Callbacks
   after_save :save_order_articles, :update_price_of_group_orders
+  # households' recurring items go into a new order (RecurringOrder)
+  after_commit(on: :create) { RecurringOrder.order_opened(self) }
 
   # Finders
   scope :open, -> { where(state: 'open').where('starts <= ?', DateTime.now).order('ends DESC') }
