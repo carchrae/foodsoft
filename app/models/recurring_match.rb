@@ -17,7 +17,8 @@
 #   * an item has one or more choices in order of preference; the first choice
 #     with an article that fits the amount and the price limit wins.
 #   * among the articles fitting one choice, the one most like the article the
-#     item was set up from wins: the same row, the same supplier code, the most
+#     item was set up from wins: the same row, the same supplier code, one that
+#     is in the order already (over one to add from the catalogue), the most
 #     words in common, then the cheapest.
 #
 # Amounts are quantity + tolerance in units of the article the item was set up
@@ -115,6 +116,8 @@ class RecurringMatch
   # One article as the matcher sees it. price is what the member pays per unit.
   class Candidate
     attr_reader :article, :price, :payload, :name, :unit, :weight_lb, :keys, :words, :first
+    # not in the order yet: a catalogue article that picking would add to it
+    attr_accessor :to_add
 
     def initialize(article, price, payload = nil)
       @article = article
@@ -224,7 +227,7 @@ class RecurringMatch
                  end
         same_row = reference.article_id && c.article.id == reference.article_id
         same_code = reference.order_number.present? && c.article.order_number == reference.order_number
-        rank = [status == :add ? 0 : 1, same_row ? 0 : 1, same_code ? 0 : 1,
+        rank = [status == :add ? 0 : 1, same_row ? 0 : 1, same_code ? 0 : 1, c.to_add ? 1 : 0,
                 -likeness(reference, c), (c.words - reference.words).length, c.compare_price]
         [rank, c, status, amount]
       end

@@ -8,11 +8,13 @@
 # both searches find the same things in the same order.
 class OrderCatalogueSerializer < DashboardSearchSerializer
   MAX_HITS = 30
-  # the order's note opts it in, so no new setting is needed
-  USER_CAN_ADD_NOTE = /user-can-add/i
+  # the order's note opts it in, so no new setting is needed.
+  # "user-can-add-recurring" is another marker: it lets recurring items bring
+  # catalogue articles into the order (RecurringOrder.can_add?), not members.
+  USER_CAN_ADD_NOTE = /user-can-add(?!-recurring)/i
 
-  # the marker as written in a note, with brackets or a separator around it
-  USER_CAN_ADD_MARKER = /[ \t]*[(\[]?user-can-add[)\]]?[ \t]*[,;]?/i
+  # either marker as written in a note, with brackets or a separator around it
+  USER_CAN_ADD_MARKER = /[ \t]*[(\[]?user-can-add(?:-recurring)?[)\]]?[ \t]*[,;]?/i
 
   # Whether members may add catalogue articles to this order.
   def self.user_can_add?(order)

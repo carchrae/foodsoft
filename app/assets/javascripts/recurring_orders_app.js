@@ -55,6 +55,8 @@
     basedOn: 'Based on',
     change: 'change',
     inOpenOrder: 'in an open order',
+    inCatalogue: 'in the catalogue',
+    toAdd: 'from the catalogue, joins the order',
     lookFor: 'Look for',
     whichOrders: 'Which orders',
     whichOrdersHint: function (s) { return 'Leave empty for every order of ' + s + ', or give a word from the order\'s description to stick to one kind.'; },
@@ -575,6 +577,7 @@
       '            <div class="ro-row-result">' +
       '              <span class="ro-chip" :class="\'ro-chip-\' + r.status">{{ T.status[r.status] || r.status }}</span>' +
       '              <span v-if="r.choice > 0 && r.article" class="ro-chip ro-chip-choice">{{ T.choiceChip(r.choice) }}</span>' +
+      '              <span v-if="r.article && r.article.to_add" class="ro-chip ro-chip-choice">{{ T.toAdd }}</span>' +
       '              <div v-if="r.article" class="ro-row-article">{{ rowText(r) }}</div>' +
       '              <small v-if="r.article">{{ rowDetail(r) }}</small>' +
       '            </div>' +
@@ -661,7 +664,7 @@
       '        <p v-else-if="editor.results && !editor.results.length" class="ro-empty">{{ T.noArticles }}</p>' +
       '        <ul v-if="editor.results" class="ro-results">' +
       '          <li v-for="a in editor.results" :key="a.id"><button type="button" @click="pickArticle(a)">' +
-      '            <span class="ro-result-name">{{ a.name }} <i v-if="a.open" class="ro-chip ro-chip-add">{{ T.inOpenOrder }}</i></span>' +
+      '            <span class="ro-result-name">{{ a.name }} <i v-if="a.open" class="ro-chip ro-chip-add">{{ T.inOpenOrder }}</i><i v-else-if="a.catalogue" class="ro-chip ro-chip-choice">{{ T.inCatalogue }}</i></span>' +
       '            <small>{{ a.unit }} · {{ money(a.price) }}<template v-if="a.per === \'lb\' && a.unit.toLowerCase() !== \'lb\'"> · {{ money(a.compare_price) }}/lb</template></small>' +
       '          </button></li>' +
       '        </ul>' +

@@ -759,6 +759,20 @@ the matching article and adds it to the household's order.
   contains a word the item names ("Produce"), for suppliers with several
   kinds of order. The editor offers the first lines of the supplier's recent
   order notes.
+* **Only what is in the order, unless the order says otherwise.** An item
+  matches the articles of the order. `user-can-add` in the order's note (members
+  adding by hand, see above) does not change that. An order with
+  `user-can-add-recurring` in its note also offers recurring items the
+  catalogue articles a member could add (`OrderCatalogueSerializer.addable`:
+  available, in none of the supplier's current orders, in the order's
+  categories); a pick among those is added to the order, then to the
+  household's order. Meant for suppliers whose orders start with part of the
+  catalogue (Purity), not for lists that are the whole offer (Discovery
+  produce). The two markers are independent: `user-can-add-recurring` alone
+  does not let members add by hand, and both are hidden from the note members
+  see. An article already in the order wins over one from the catalogue,
+  unless the catalogue one is the very article the item was set up from. While
+  such an order is open the editor's article search also lists the catalogue.
 * **Alternatives in order of preference** ("POTATO RUSSET, then POTATO RED").
   The first choice with an article that fits the amount and the price limit
   wins. Among several fitting one choice: the same row as the article the item

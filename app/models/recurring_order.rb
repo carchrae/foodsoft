@@ -6,6 +6,13 @@
 # matching article and puts it in the household's order, through the same
 # GroupOrder#save_ordering_changes! the ordering pages use.
 #
+# Only articles that are in the order are matched, whatever "user-can-add" in
+# its note lets members do by hand. An order with "user-can-add-recurring" in
+# its note also offers the catalogue articles members could add
+# (OrderCatalogueSerializer.addable): a pick among those is added to the order
+# first. For suppliers whose orders start with part of the catalogue (Purity),
+# not for lists that are the whole offer (Discovery produce).
+#
 # Two modes per household: preview (the default; the page only shows what
 # would be added to the open orders) and automatic ("auto": items are added to
 # the open orders now and to each new order when it opens).
@@ -34,6 +41,9 @@ class RecurringOrder
   ORDER_OPENED_DELAY = 2.minutes
   # share of the past year's prices the suggested limit lets through
   SUGGEST_SHARE = 0.9
+  # the order's note lets recurring items add catalogue articles to the order
+  CAN_ADD_NOTE = /user-can-add-recurring/i
+  CATALOGUE_ROWS = 1000
   ORDER_SAVED_MESSAGE = 'Your order has been saved.  Here is a copy for your records.'.freeze
 
   class Invalid < StandardError; end
@@ -109,7 +119,8 @@ class RecurringOrder
   #          'done'   was added to this order before (and removed since)
   #          'paused', 'none', 'price', 'big', 'unit': not added, with the article that came closest
   def plan(order)
-    candidates = self.class.candidates(order)
+    mine_items = items.select { |i| self.class.for_order?(i, order) }
+    candidates = self.class.candidates(order) + self.class.catalogue_candidates(order, mine_items.reject { |i| i['paused'] })
     group_order = order.group_orders.where(ordergroup_id: @ordergroup.id).first
     mine = {}
     if group_order
@@ -117,11 +128,11 @@ class RecurringOrder
     end
     done = Array(@data['applied'][order.id.to_s])
     taken = []
-    items.select { |i| self.class.for_order?(i, order) }.map do |item|
+    mine_items.map do |item|
       next row(item, 'paused') if item['paused']
       reference = self.class.reference(item)
       choices = item['choices'].map { |c| RecurringMatch.choice(c, reference.first_key) }
-      have = candidates.find { |c| mine[c.payload.id] && choices.any? { |choice| c.fits?(choice) } }
+      have = candidates.find { |c| c.payload && mine[c.payload.id] && choices.any? { |choice| c.fits?(choice) } }
       if have
         goa = mine[have.payload.id]
         next row(item, 'have', have, quantity: goa.quantity, tolerance: goa.tolerance)
@@ -150,9 +161,13 @@ class RecurringOrder
     group_order = order.group_orders.where(ordergroup_id: @ordergroup.id).first ||
                   order.group_orders.build(ordergroup: @ordergroup)
     group_order.order = order
+    # catalogue articles go into the order first; one that cannot (no price, gone since) is left out
+    created = []
+    unlisted = adds.reject { |r| list_article(order, r, created) }
+    adds -= unlisted
     failed = []
     begin
-      save_rows(group_order, adds, user)
+      save_rows(group_order, adds, user) if adds.any?
     rescue GroupOrder::InsufficientFunds
       # not enough credit for everything: take the items one at a time, in the member's order
       group_order = order.group_orders.where(ordergroup_id: @ordergroup.id).first ||
@@ -172,6 +187,14 @@ class RecurringOrder
       end
     end
     added = adds - failed
+    # a catalogue article put in the order for an item that then was not ordered
+    created.each do |order_article|
+      begin
+        order_article.destroy unless GroupOrderArticle.where(order_article_id: order_article.id).exists?
+      rescue StandardError => e
+        Rails.logger.error("RecurringOrder#apply!: removing order article #{order_article.id}: #{e.class}: #{e.message}")
+      end
+    end
 
     @data['applied'][order.id.to_s] = (Array(@data['applied'][order.id.to_s]) + added.map { |r| r[:item_id] }).uniq
     prune_applied
@@ -179,7 +202,8 @@ class RecurringOrder
       'at' => Time.now.iso8601, 'order_id' => order.id, 'order' => OrderCatalogueSerializer.order_label(order), 'auto' => auto,
       'added' => added.map { |r| "#{r[:quantity]} x #{r[:article][:name]} (#{r[:article][:unit]})" },
       'skipped' => skipped.map { |r| "#{r[:label]}: #{self.class.reason(r)}" } +
-                   failed.map { |r| "#{r[:label]}: not enough credit" },
+                   failed.map { |r| "#{r[:label]}: not enough credit" } +
+                   unlisted.map { |r| "#{r[:label]}: #{r[:article][:name]} could not be added to the order" },
     }
     # a retry that fails the same way (still not enough credit) is not worth a second line
     last = log.first
@@ -277,6 +301,32 @@ class RecurringOrder
     order.order_articles.includes(:article, :article_price).map { |oa| candidate(oa) }.compact
   end
 
+  # may recurring items bring catalogue articles into this order
+  def self.can_add?(order)
+    !order.stockit? && order.open? && !!(order.note.to_s =~ CAN_ADD_NOTE)
+  end
+
+  # The catalogue articles the items could mean, on orders that allow adding
+  # them: narrowed in SQL by the start of each product word (folded plurals share it).
+  def self.catalogue_candidates(order, items)
+    return [] unless can_add?(order)
+    patterns = items.flat_map do |item|
+      Array(item['choices']).map { |c| "%#{RecurringMatch.choice(c)[:need].first.to_s[0, 4]}%" }
+    end.uniq - ['%%']
+    return [] if patterns.empty?
+    OrderCatalogueSerializer.addable(order)
+                            .where(patterns.map { 'articles.name ILIKE ?' }.join(' OR '), *patterns)
+                            .limit(CATALOGUE_ROWS).map do |article|
+      begin
+        candidate = RecurringMatch::Candidate.new(article, article.fc_price)
+        candidate.to_add = true
+        candidate
+      rescue StandardError
+        nil
+      end
+    end.compact
+  end
+
   def self.candidate(order_article)
     article = order_article.article
     return nil unless article
@@ -330,7 +380,7 @@ class RecurringOrder
            per: reference.weight_lb ? 'lb' : reference.unit, limit: limit_for(item).try(:round, 2)}
     if candidate
       out[:article] = {
-        order_article_id: candidate.payload.try(:id), name: candidate.name.gsub(RecurringMatch::UNAVAILABLE, '').squish,
+        order_article_id: candidate.payload.try(:id), article_id: candidate.article.id, to_add: !!candidate.to_add, name: candidate.name.gsub(RecurringMatch::UNAVAILABLE, '').squish,
         unit: candidate.unit, price: candidate.price.round(2), compare_price: candidate.compare_price.round(2),
         weight_lb: candidate.weight_lb.try(:round, 3),
       }
@@ -343,6 +393,28 @@ class RecurringOrder
       end
     end
     out
+  end
+
+  # Makes sure the article of an 'add' row is in the order; false when it cannot be.
+  # A catalogue article is added the way OrderingController#add_article does it.
+  def list_article(order, row, created)
+    article = row[:article]
+    return true if article[:order_article_id]
+    order_article = order.order_articles.find_by(article_id: article[:article_id])
+    unless order_article
+      return false unless self.class.can_add?(order)
+      addable = OrderCatalogueSerializer.addable(order).find_by(id: article[:article_id])
+      return false unless addable
+      order_article = order.order_articles.create!(article_id: addable.id)
+      created << order_article
+    end
+    article[:order_article_id] = order_article.id
+    true
+  rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotUnique
+    # someone added it at the same moment, or the article has no price
+    order_article = order.order_articles.find_by(article_id: article[:article_id])
+    article[:order_article_id] = order_article.id if order_article
+    !!order_article
   end
 
   def save_rows(group_order, rows, user)
