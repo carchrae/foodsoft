@@ -386,12 +386,12 @@ ActiveRecord::Schema.define(version: 20261203120000) do
   end
 
   create_table "pickup_requests", force: :cascade do |t|
-    t.integer  "ordergroup_id",                                                  null: false
-    t.integer  "user_id",                                                        null: false
-    t.date     "pickup",                                                         null: false
-    t.decimal  "amount",               precision: 8, scale: 2,                   null: false
+    t.integer  "ordergroup_id",                                                 null: false
+    t.integer  "user_id",                                                       null: false
+    t.date     "pickup",                                                        null: false
+    t.decimal  "amount",               precision: 8, scale: 2,                  null: false
     t.text     "note"
-    t.string   "status",                                       default: "open",  null: false
+    t.string   "status",                                       default: "open", null: false
     t.integer  "helper_ordergroup_id"
     t.integer  "helper_user_id"
     t.datetime "accepted_at"
@@ -399,11 +399,11 @@ ActiveRecord::Schema.define(version: 20261203120000) do
     t.datetime "confirm_mail_sent_at"
     t.datetime "confirmed_at"
     t.integer  "confirmed_by_user_id"
-    t.boolean  "auto_confirmed",                               default: false, null: false
+    t.boolean  "auto_confirmed",                               default: false,  null: false
     t.datetime "paid_at"
     t.datetime "cancelled_at"
-    t.datetime "created_at",                                                     null: false
-    t.datetime "updated_at",                                                     null: false
+    t.datetime "created_at",                                                    null: false
+    t.datetime "updated_at",                                                    null: false
   end
 
   add_index "pickup_requests", ["helper_ordergroup_id"], name: "index_pickup_requests_on_helper_ordergroup_id", using: :btree
