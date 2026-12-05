@@ -11,7 +11,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema.define(version: 20261203120000) do
+ActiveRecord::Schema.define(version: 20261205120000) do
 
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
@@ -404,6 +404,8 @@ ActiveRecord::Schema.define(version: 20261203120000) do
     t.datetime "cancelled_at"
     t.datetime "created_at",                                                    null: false
     t.datetime "updated_at",                                                    null: false
+    t.string   "handover",                                     default: "deliver", null: false
+    t.string   "address"
   end
 
   add_index "pickup_requests", ["helper_ordergroup_id"], name: "index_pickup_requests_on_helper_ordergroup_id", using: :btree

@@ -61,6 +61,11 @@ $ph-radius: 10px;
     .ph-wide { flex: 1 1 100%; }
     select, textarea, input { width: 100%; margin: 0; font-size: 16px; box-shadow: none; }   // 16px avoids iOS zoom on focus
     select, input { height: 40px; }
+    .ph-label { display: block; margin-bottom: 3px; font-size: 12px; font-weight: 600; color: $ph-muted; }
+    .ph-handover .ph-radio { display: flex; align-items: center; gap: 8px; flex: none; margin: 4px 0; font-size: 15px;
+      input { width: auto; height: auto; margin: 0; } }
+    .ph-handover .ph-save-address { margin: 0 0 8px 24px; font-size: 13px; color: $ph-muted; }
+    .ph-handover .ph-address { margin: 2px 0 6px 24px; width: calc(100% - 24px); }
     .ph-money { display: flex; align-items: center; gap: 4px; font-size: 18px; font-weight: 600; input { max-width: 120px; } } }
 
   .ph-toast { position: fixed; left: 50%; bottom: 24px; z-index: 1100; transform: translateX(-50%); max-width: 90vw; padding: 10px 18px; border-radius: 22px; background: #333; color: #fff; font-size: 14px; box-shadow: 0 2px 10px rgba(0,0,0,.3); }

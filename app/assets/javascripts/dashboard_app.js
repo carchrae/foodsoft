@@ -90,6 +90,18 @@
     closedOrders: 'Settled orders',
     allOrders: 'All past orders',
     recentTransactions: 'Recent transactions',
+    pickupHelp: 'Pickup help', pickupHelpAll: 'All / ask for help',
+    pickupWho: function (p) { return p.mine ? 'your order' : 'for ' + p.household; },
+    pickupState: function (p) {
+      if (p.confirm) return 'Did you get it? Please confirm';
+      if (p.mine) return p.status === 'taken' ? p.helper + ' picks it up' : 'Nobody has offered yet';
+      return p.helping ? 'You are picking it up' : 'Can you help?';
+    },
+    pickupHandover: function (p) {
+      if (p.handover === 'car') return p.mine ? 'you fetch it from their car' : 'keep it in your car';
+      if (p.handover === 'other') return 'afterwards: see the note';
+      return p.mine ? 'brought to ' + p.address : 'bring to ' + p.address;
+    },
     noTransactions: 'No transactions yet.',
     quickLinks: 'Shortcuts',
     apples: 'Engagement of your ordergroup',
@@ -583,6 +595,20 @@
       '    </div>' +
       '    <div class="da-alert da-alert-warning" v-if="og && og.not_enough_apples">{{ T.notEnoughApples }}</div>' +
       '  </header>' +
+
+      // ---- pickup help: requests to take, pickups the household does or asked for -----------
+      '  <section class="da-section da-o-pickup" v-if="d.pickup_help && d.pickup_help.length">' +
+      '    <h2>{{ T.pickupHelp }} <small><a :href="d.urls.pickup_help">{{ T.pickupHelpAll }}</a></small></h2>' +
+      '    <div class="da-card da-list">' +
+      '      <a class="da-row" v-for="p in d.pickup_help" :key="p.id" :href="p.url">' +
+      '        <div class="da-row-main">' +
+      '          <div class="da-row-title">{{ p.day }} · {{ T.pickupWho(p) }}</div>' +
+      '          <div class="da-row-meta"><span :class="{ \'da-bad\': p.confirm }">{{ T.pickupState(p) }}</span><span>{{ T.pickupHandover(p) }}</span></div>' +
+      '        </div>' +
+      '        <div class="da-row-side"><strong>{{ money(p.amount) }}</strong></div>' +
+      '      </a>' +
+      '    </div>' +
+      '  </section>' +
 
       // ---- shortcuts ------------------------------------------------------------------------------
       '  <section class="da-section da-o-links" v-if="d.quick_links.length || d.wiki_links_html">' +

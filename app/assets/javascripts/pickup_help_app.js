@@ -19,6 +19,16 @@
     allAsked: 'You have already asked for every pickup day you have an order for.',
     day: 'Pickup day', amount: 'You offer', note: 'Note for whoever picks it up',
     notePlaceholder: 'Where to leave it, when you are home, anything fragile…',
+    handover: 'After the pickup',
+    handoverDeliver: 'Bring it to my address',
+    handoverCar: 'Keep it in your car, I will come and get it from you',
+    handoverOther: 'Other (described below)',
+    noteOther: 'What should happen after the pickup',
+    otherLine: 'After the pickup: see the note.',
+    address: 'Address', addressPlaceholder: 'Where to bring it',
+    saveAddress: function (has) { return has ? 'Also change my household\'s address to this' : 'Save this as my household\'s address'; },
+    deliverTo: 'Bring it to: ',
+    carLine: function (r) { return r.mine ? 'They keep it in their car; you go to them for it.' : 'No delivery: keep it in your car, ' + r.household + ' comes to you for it.'; },
     post: 'Post request', posting: 'Posting…',
     alreadyAsked: 'already asked',
     credit: function (c) { return 'Your credit is ' + c + '.'; },
@@ -27,12 +37,16 @@
     mineTitle: 'Your requests',
     helpingTitle: 'Pickups you are doing',
     offer: 'I will do it', withdraw: 'I cannot do it after all', cancel: 'Cancel request',
-    delivered: 'Yes, it arrived', notDelivered: 'No, it did not arrive',
-    confirmQuestion: function (r) { return 'Did your order arrive? ' + r.helper + ' gets ' + money(r.amount) + ' when you confirm.'; },
-    confirmTake: function (r) { return 'Offer to pick up the order of ' + r.household + ' on ' + r.pickup_human + ' for ' + money(r.amount) + '? You will get a reminder that morning.'; },
+    delivered: 'Yes, I have it', notDelivered: 'No, I did not get it',
+    confirmQuestion: function (r) { return 'Did you get your order? ' + r.helper + ' gets ' + money(r.amount) + ' when you confirm.'; },
+    confirmTake: function (r) {
+      var after = r.handover === 'car' ? ' You keep it in your car and they come to you for it.' :
+        r.handover === 'other' ? ' After the pickup: “' + (r.note || '') + '”.' : ' You bring it to ' + r.address + '.';
+      return 'Offer to pick up the order of ' + r.household + ' on ' + r.pickup_human + ' for ' + money(r.amount) + '?' + after + ' You will get a reminder that morning.';
+    },
     confirmCancel: 'Cancel this request?',
     confirmWithdraw: 'Step back from this pickup? The request goes back to open and the household is told.',
-    confirmNo: 'Report that the order did not arrive? Nothing is paid, and both of you get an email to sort it out.',
+    confirmNo: 'Report that you did not get the order? Nothing is paid, and both of you get an email to sort it out.',
     forHousehold: function (r) { return 'for ' + r.household; },
     orders: 'Orders: ',
     contact: 'Reach them: ',
@@ -81,8 +95,11 @@
       '      <span class="ph-chip" :class="\'ph-chip-\' + chip">{{ T.status[chip] }}</span></div>' +
       '    <div class="ph-request-line">{{ T.statusLine(r) }}</div>' +
       '    <small v-if="r.orders.length">{{ T.orders }}{{ r.orders.join(\', \') }}</small>' +
+      '    <small v-if="r.handover === \'car\'">{{ T.carLine(r) }}</small>' +
+      '    <small v-else-if="r.handover === \'other\'">{{ T.otherLine }}</small>' +
+      '    <small v-else-if="r.address">{{ T.deliverTo }}{{ r.address }}</small>' +
       '    <small v-if="r.note" class="ph-note">“{{ r.note }}”</small>' +
-      '    <small v-if="r.contact && (r.status === \'taken\' || r.status === \'disputed\')">{{ T.contact }}{{ r.contact.emails.concat(r.contact.phone ? [r.contact.phone] : []).join(\', \') }}</small>' +
+      '    <small v-if="r.contact && (r.contact.emails.length || r.contact.phone) && (r.status === \'taken\' || r.status === \'disputed\')">{{ T.contact }}{{ r.contact.emails.concat(r.contact.phone ? [r.contact.phone] : []).join(\', \') }}</small>' +
       '    <div v-if="r.can.confirm" class="ph-confirm">' +
       '      <p>{{ T.confirmQuestion(r) }}</p>' +
       '      <button type="button" class="btn btn-success" :disabled="busy" @click="$emit(\'act\', r, \'confirm\', {delivered: true})">{{ T.delivered }}</button>' +
@@ -102,17 +119,31 @@
     components: { RequestCard: RequestCard },
     props: ['dataUrl', 'homeUrl', 'focus'],
     data: function () {
-      return { T: T, d: null, error: null, busy: false, toast: null, form: { pickup: '', amount: '', note: '' } };
+      return { T: T, d: null, error: null, busy: false, toast: null, form: { pickup: '', amount: '', note: '', handover: 'deliver', address: null, save_address: false } };
     },
     computed: {
       freeDays: function () { return this.d.days.filter(function (x) { return !x.asked; }); },
-      canPost: function () { return !!this.form.pickup && Number(this.form.amount) > 0 && Number(this.form.amount) <= this.d.max_amount; }
+      // the typed address is not the one on file
+      addressChanged: function () {
+        var typed = String(this.form.address || '').trim();
+        return !!typed && typed !== (this.d.address || '');
+      },
+      canPost: function () {
+        var f = this.form;
+        return !!f.pickup && Number(f.amount) > 0 && Number(f.amount) <= this.d.max_amount &&
+          (f.handover === 'deliver' ? !!String(f.address || '').trim() : f.handover !== 'other' || !!String(f.note || '').trim());
+      }
     },
     created: function () { this.load(); },
     methods: {
       money: money,
       take: function (json) {
         this.d = json;
+        // the household's address, until the member types another
+        if (this.form.address === null) {
+          this.form.address = json.address || '';
+          this.form.save_address = !json.address;   // none on file yet: keep what they type
+        }
         var free = this.freeDays;
         if (!free.some(function (x) { return x.date === this.form.pickup; }, this)) this.form.pickup = free.length ? free[0].date : '';
       },
@@ -146,7 +177,9 @@
       },
       post: function () {
         var self = this;
-        this.send(this.d.urls.create, { pickup: this.form.pickup, amount: this.form.amount, note: this.form.note },
+        this.send(this.d.urls.create, { pickup: this.form.pickup, amount: this.form.amount, note: this.form.note,
+                                      handover: this.form.handover, address: this.form.address,
+                                      save_address: this.form.handover === 'deliver' && this.addressChanged && this.form.save_address },
           function () { self.form.amount = ''; self.form.note = ''; });
       },
       act: function (r, action, body, question) {
@@ -187,7 +220,14 @@
       '        <label><span>{{ T.amount }}</span>' +
       '          <span class="ph-money">$<input type="number" min="1" :max="d.max_amount" step="1" v-model="form.amount" inputmode="decimal"></span>' +
       '          <small>{{ T.credit(money(d.credit)) }}</small></label>' +
-      '        <label class="ph-wide"><span>{{ T.note }}</span><textarea v-model="form.note" rows="2" maxlength="500" :placeholder="T.notePlaceholder"></textarea></label>' +
+      '        <div class="ph-wide ph-handover"><span class="ph-label">{{ T.handover }}</span>' +
+      '          <label class="ph-radio"><input type="radio" value="deliver" v-model="form.handover"> {{ T.handoverDeliver }}</label>' +
+      '          <input v-if="form.handover === \'deliver\'" type="text" class="ph-address" maxlength="255" v-model="form.address" :placeholder="T.addressPlaceholder" :aria-label="T.address">' +
+      '          <label v-if="form.handover === \'deliver\' && addressChanged" class="ph-radio ph-save-address"><input type="checkbox" v-model="form.save_address"> {{ T.saveAddress(!!d.address) }}</label>' +
+      '          <label class="ph-radio"><input type="radio" value="car" v-model="form.handover"> {{ T.handoverCar }}</label>' +
+      '          <label class="ph-radio"><input type="radio" value="other" v-model="form.handover"> {{ T.handoverOther }}</label>' +
+      '        </div>' +
+      '        <label class="ph-wide"><span>{{ form.handover === \'other\' ? T.noteOther : T.note }}</span><textarea v-model="form.note" rows="2" maxlength="500" :required="form.handover === \'other\'" :placeholder="form.handover === \'other\' ? \'\' : T.notePlaceholder"></textarea></label>' +
       '        <div class="ph-wide"><button type="submit" class="btn btn-primary" :disabled="!canPost || busy">{{ busy ? T.posting : T.post }}</button></div>' +
       '      </form>' +
       '    </section>' +

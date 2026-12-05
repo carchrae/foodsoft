@@ -30,7 +30,7 @@ class PickupHelpMailer < Mailer
     @amount = format('$%.2f', request.amount)
     @asking = request.ordergroup
     @helper = request.helper_ordergroup
-    @orders = request.orders.map { |o| OrderCatalogueSerializer.order_label(o) }
+    @orders = request.orders.map(&:name).uniq
     @url = pickup_help_url(request: request.id)
     asking = addresses(@asking)
     helping = addresses(@helper)

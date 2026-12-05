@@ -27,6 +27,8 @@ class DashboardSerializer
       closed_orders: Order.closed.limit(RECENT_CLOSED_ORDERS).map { |o| order_json(o, open: false, stats: false) },
       transactions: transactions_json,
       apples: apples_json,
+      # pickup help: the requests that concern the household (PickupHelpSerializer#compact)
+      pickup_help: (@ordergroup ? safely([]) { PickupHelpSerializer.new(@ordergroup, @user, @view).compact } : []),
       notice: notice_json,
       wiki_links_html: wiki_links_html,
       messages: messages_json,
@@ -43,6 +45,7 @@ class DashboardSerializer
         orders: @view.group_orders_path,
         ordering_all: @view.ordering_index_path,
         order_stats: @view.order_stats_path,
+        pickup_help: @view.pickup_help_path,
         search: @view.search_dashboard_path,
         orders_archive: @view.archive_group_orders_path,
         tasks: @view.tasks_path,

@@ -3,7 +3,7 @@
 - when 'taken'
   = "#{helper} has offered to pick up your order on #{@day}, for the #{@amount} you offered."
   \
-  = "They will get a reminder that morning, with a copy to you. Afterwards you will be asked to confirm that it arrived; the #{@amount} moves from your account to theirs when you confirm, or #{PickupRequest::CONFIRM_DAYS} days after the pickup day if you do not answer."
+  = "They will get a reminder that morning, with a copy to you. Afterwards you will be asked to confirm that you have it; the #{@amount} moves from your account to theirs when you confirm, or #{PickupRequest::CONFIRM_DAYS} days after the pickup day if you do not answer."
   \
   = "You can cancel the request until then."
 - when 'withdrawn'
@@ -13,11 +13,11 @@
 - when 'reminder'
   = "Today is the pickup day. #{helper} is picking up the order of #{@asking.name}, for #{@amount}."
   \
-  = "#{@asking.name}: once it has arrived, please confirm it at the link below. Without an answer it counts as delivered #{PickupRequest::CONFIRM_DAYS} days after the pickup day."
+  = "#{@asking.name}: once you have it, please confirm it at the link below. Without an answer it counts as delivered #{PickupRequest::CONFIRM_DAYS} days after the pickup day."
 - when 'confirm'
-  = "#{helper} was going to pick up your order on #{@day}. Did it arrive?"
+  = "#{helper} was going to pick up your order on #{@day}. Did you get it?"
   \
-  = "Please say yes or no at the link below. If it arrived, #{@amount} moves from your account to theirs. If you do not answer by #{@request.confirm_by.strftime('%A, %-d %B')}, it counts as delivered."
+  = "Please say yes or no at the link below. If you did, #{@amount} moves from your account to theirs. If you do not answer by #{@request.confirm_by.strftime('%A, %-d %B')}, it counts as delivered."
 - when 'paid'
   - if @request.auto_confirmed
     = "#{@amount} has been moved from the account of #{@asking.name} to #{helper} for the pickup on #{@day}. There was no answer within #{PickupRequest::CONFIRM_DAYS} days, so it counts as delivered."
@@ -30,6 +30,13 @@
 \
 - if @orders.any? && %w[taken reminder].include?(@kind)
   = "Orders to collect: #{@orders.join(', ')}"
+- if %w[taken reminder].include?(@kind)
+  - if @kind == 'reminder'
+    = @request.handover_line
+  - elsif @request.handover == 'car'
+    = "They keep it in their car; you go to them for it."
+  - elsif @request.deliver?
+    = "They bring it to: #{@request.address}"
 - if @request.note.present? && %w[taken reminder].include?(@kind)
   = "Note: #{@request.note}"
 \

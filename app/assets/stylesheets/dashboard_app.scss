@@ -151,6 +151,7 @@ $da-tap: 44px;
   .da-body { display: flex; flex-direction: column; }
   .da-side, .da-main { display: contents; }
   .da-o-tasks { order: 1; }
+  .da-o-pickup { order: 1; }   // on phones right after the tasks
   .da-o-hero { order: 2; }
   .da-o-search { order: 3; }
   .da-o-stats { order: 3; }   // right under the search (same slot, later in the page)

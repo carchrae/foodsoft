@@ -7,6 +7,13 @@
 #   disputed  the asking household said it was not delivered; nothing is paid
 #   cancelled withdrawn by the asking household (possible until it is paid)
 #
+# Where the order goes after the pickup (handover):
+#   deliver   the helper brings it to the address (prefilled with the
+#             household's contact address, the member may change it)
+#   car       the helper only fetches it and keeps it in the car; the asking
+#             household comes to them for it
+#   other     something else, which the note has to describe
+#
 # What happens when (PickupRequest.daily!, run once a day by cron):
 #   on the pickup day     the helper gets a reminder, copied to the asking household
 #   the day after         the asking household is asked to confirm the delivery
@@ -22,6 +29,7 @@ class PickupRequest < ApplicationRecord
   # days after the pickup day the asking household has to answer
   CONFIRM_DAYS = 2
   MAX_AMOUNT = 500
+  HANDOVERS = %w[deliver car other].freeze
 
   class Refused < StandardError; end
 
@@ -34,6 +42,10 @@ class PickupRequest < ApplicationRecord
   validates_inclusion_of :status, in: STATUSES
   validates_numericality_of :amount, greater_than: 0, less_than_or_equal_to: MAX_AMOUNT
   validates_length_of :note, maximum: 500
+  validates_inclusion_of :handover, in: HANDOVERS
+  validates_length_of :address, maximum: 255
+  validates_presence_of :address, if: :deliver?, on: :create, message: 'is needed to bring the order to you'
+  validates_presence_of :note, if: -> { handover == 'other' }, on: :create, message: 'has to say what should happen after the pickup'
   validate :can_be_posted, on: :create
 
   scope :active, -> { where(status: %w[open taken]) }
@@ -49,6 +61,19 @@ class PickupRequest < ApplicationRecord
   # the asking household's orders for the day
   def orders
     Order.joins(:group_orders).where(group_orders: {ordergroup_id: ordergroup_id}).where(pickup: pickup).reorder('orders.id').distinct
+  end
+
+  def deliver?
+    handover == 'deliver'
+  end
+
+  # one line for emails: what the helper does with the order
+  def handover_line
+    case handover
+    when 'car' then "Keep it in your car: #{ordergroup.try(:name)} will come to you for it."
+    when 'other' then 'After the pickup: see the note.'
+    else "Bring it to: #{address}"
+    end
   end
 
   def confirm_by

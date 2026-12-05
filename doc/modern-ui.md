@@ -829,11 +829,28 @@ order on a pickup day asks for someone to do it and offers an amount.
 * **Asking.** Pick one of the pickup days ahead that the household has an
   order for (`orders.pickup`, so all its orders of that day are covered), an
   amount (up to $500, and within the household's credit) and a note. One
-  active request per household and day.
+  active request per household and day. The day selector lists the suppliers
+  of that day's orders; order notes appear nowhere in pickup help (cards and
+  emails list supplier names too).
+* **After the pickup** (`handover`): "Bring it to my address" (`deliver`; the
+  address is prefilled with the household's contact address,
+  `groups.contact_address`, and can be changed for this request; when it
+  differs from the one on file, or there is none, a checkbox saves it as the
+  household's address) or "Keep it
+  in your car, I will come and get it from you" (`car`: the helper only
+  fetches the order, there is no delivery) or "Other (described below)"
+  (`other`: the note says what, and is required). Other households see which it is,
+  and the address, on the open request, and again in the emails.
 * **Offering.** Every other household sees open requests and can take one
   ("I will do it"); the asking household is emailed. Once taken, the two see
   each other's email addresses and phone. The helper can step back (the
   request is open again), the asking household can cancel until it is paid.
+* **On the dashboard** a compact "Pickup help" list (left column, under the
+  credit box; on phones after the tasks) shows the open requests of other households, the pickups the
+  household is doing and its own active requests: day, household, what
+  happens after the pickup and the amount, each row a link to the page at
+  that request. Hidden when there is nothing. `PickupHelpSerializer#compact`,
+  one key in `DashboardSerializer` (guarded, so a failure only hides it).
 * **On the pickup day** the helper gets a reminder, copied to the asking
   household. **The day after**, the asking household is asked by email to say
   whether the order arrived; the link opens the page at that request, with
@@ -846,7 +863,8 @@ order on a pickup day asks for someone to do it and offers an amount.
   as reported and both are emailed to sort it out.
 
 Code: `PickupRequest` (table `pickup_requests`, migration
-`20261203120000_create_pickup_requests`), `PickupHelpController`,
+`20261203120000_create_pickup_requests` and
+`20261205120000_add_handover_to_pickup_requests`), `PickupHelpController`,
 `PickupHelpSerializer`, `PickupHelpMailer` (a `Mailer` subclass, one text
 template), `PickupHelpJob`, `pickup_help_app.js`, `pickup_help_app.scss`,
 `pickup_help/show.html.haml`. Existing files touched: seven routes, one
