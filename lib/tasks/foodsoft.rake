@@ -22,6 +22,11 @@ namespace :foodsoft do
     Ordergroup.remind_negative_balances
   end
 
+  desc "Pickup help: day-of reminders, delivery confirmations, and paying requests nobody answered"
+  task :pickup_help => :environment do
+    rake_say "Pickup help: #{PickupRequest.daily!.inspect}"
+  end
+
   desc "Reminder to settle orders"
   task :remind_settle => :environment do
     Order.email_reminder_to_settle

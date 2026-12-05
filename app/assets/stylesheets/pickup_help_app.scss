@@ -1,0 +1,73 @@
+// Styles for the pickup help page (pickup_help_app.js). Scoped under .ph so
+// nothing leaks into the classic pages. Same palette as the other modern pages.
+
+$ph-green: #78b74e;
+$ph-green-dark: #468847;
+$ph-green-bg: #dff0d8;
+$ph-red: #b94a48;
+$ph-red-bg: #f2dede;
+$ph-amber: #c09853;
+$ph-amber-bg: #fcf8e3;
+$ph-blue: #3a6ea5;
+$ph-blue-bg: #e8f0f8;
+$ph-ink: #333;
+$ph-muted: #777;
+$ph-line: #e5e5e5;
+$ph-radius: 10px;
+
+.ph {
+  color: $ph-ink;
+  // every modern page: at most 1000px wide, centred
+  max-width: 1000px;
+  margin-left: auto;
+  margin-right: auto;
+  padding-bottom: 60px;
+
+  *, *:before, *:after { box-sizing: border-box; }
+  small { display: block; color: $ph-muted; }
+  section { border: 0; margin: 0; padding: 0; }
+
+  .ph-titlebar { display: flex; align-items: center; gap: 10px; padding-top: 8px; }
+  .ph-back { flex: 0 0 auto; color: $ph-green-dark; font-weight: 600; text-decoration: none; padding: 6px 8px 6px 0; &:hover { text-decoration: underline; } }
+  .ph-title { flex: 1 1 auto; font-size: 20px; line-height: 1.2; margin: 0; }
+  .ph-intro { margin: 6px 0 12px; font-size: 13px; color: $ph-muted; }
+  .ph-h2 { font-size: 17px; line-height: 1.2; margin: 22px 0 8px; }
+  .ph-empty { color: $ph-muted; font-style: italic; margin: 6px 0 12px; }
+  .ph-card { background: #fff; border: 1px solid $ph-line; border-radius: $ph-radius; padding: 12px 14px; margin: 0 0 10px; }
+
+  .ph-chip { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 10px; font-size: 12px; font-weight: 600; line-height: 18px; background: #eee; color: $ph-muted; white-space: nowrap; }
+  .ph-chip-open { background: $ph-amber-bg; color: darken($ph-amber, 15%); }
+  .ph-chip-taken { background: $ph-blue-bg; color: $ph-blue; }
+  .ph-chip-paid { background: $ph-green-bg; color: $ph-green-dark; }
+  .ph-chip-disputed { background: $ph-red-bg; color: $ph-red; }
+
+  .ph-request { display: flex; gap: 14px; border-left: 4px solid #ccc; }
+  .ph-request.ph-open { border-left-color: $ph-amber; }
+  .ph-request.ph-taken { border-left-color: $ph-blue; }
+  .ph-request.ph-paid { border-left-color: $ph-green; }
+  .ph-request.ph-disputed { border-left-color: $ph-red; }
+  .ph-request.ph-cancelled, .ph-request.ph-expired { opacity: .7; }
+  .ph-highlight { box-shadow: 0 0 0 3px rgba($ph-blue, .35); }
+  .ph-request-main { flex: 1 1 auto; min-width: 0; }
+  .ph-request-line { margin: 3px 0; font-size: 14px; }
+  .ph-note { font-style: italic; }
+  .ph-request-side { flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+  .ph-amount { font-size: 22px; font-weight: 700; line-height: 1.1; }
+  .ph-confirm { margin-top: 10px; padding: 10px 12px; background: $ph-blue-bg; border-radius: 8px;
+    p { margin: 0 0 8px; font-weight: 600; } .btn { margin: 0 6px 4px 0; } }
+
+  .ph-form { display: flex; flex-wrap: wrap; gap: 12px 16px; margin-bottom: 0;
+    label { flex: 1 1 220px; min-width: 0; margin: 0; > span:first-child { display: block; margin-bottom: 3px; font-size: 12px; font-weight: 600; color: $ph-muted; } }
+    .ph-wide { flex: 1 1 100%; }
+    select, textarea, input { width: 100%; margin: 0; font-size: 16px; box-shadow: none; }   // 16px avoids iOS zoom on focus
+    select, input { height: 40px; }
+    .ph-money { display: flex; align-items: center; gap: 4px; font-size: 18px; font-weight: 600; input { max-width: 120px; } } }
+
+  .ph-toast { position: fixed; left: 50%; bottom: 24px; z-index: 1100; transform: translateX(-50%); max-width: 90vw; padding: 10px 18px; border-radius: 22px; background: #333; color: #fff; font-size: 14px; box-shadow: 0 2px 10px rgba(0,0,0,.3); }
+  .ph-toast-bad { background: $ph-red; }
+}
+
+@media (max-width: 600px) {
+  .ph .ph-request { flex-direction: column; gap: 8px; }
+  .ph .ph-request-side { flex-direction: row; align-items: center; flex-wrap: wrap; }
+}

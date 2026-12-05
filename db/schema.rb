@@ -11,7 +11,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema.define(version: 20190407151303) do
+ActiveRecord::Schema.define(version: 20261203120000) do
 
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
@@ -384,6 +384,31 @@ ActiveRecord::Schema.define(version: 20190407151303) do
     t.datetime "created_at",     null: false
     t.datetime "updated_at",     null: false
   end
+
+  create_table "pickup_requests", force: :cascade do |t|
+    t.integer  "ordergroup_id",                                                  null: false
+    t.integer  "user_id",                                                        null: false
+    t.date     "pickup",                                                         null: false
+    t.decimal  "amount",               precision: 8, scale: 2,                   null: false
+    t.text     "note"
+    t.string   "status",                                       default: "open",  null: false
+    t.integer  "helper_ordergroup_id"
+    t.integer  "helper_user_id"
+    t.datetime "accepted_at"
+    t.datetime "reminded_at"
+    t.datetime "confirm_mail_sent_at"
+    t.datetime "confirmed_at"
+    t.integer  "confirmed_by_user_id"
+    t.boolean  "auto_confirmed",                               default: false, null: false
+    t.datetime "paid_at"
+    t.datetime "cancelled_at"
+    t.datetime "created_at",                                                     null: false
+    t.datetime "updated_at",                                                     null: false
+  end
+
+  add_index "pickup_requests", ["helper_ordergroup_id"], name: "index_pickup_requests_on_helper_ordergroup_id", using: :btree
+  add_index "pickup_requests", ["ordergroup_id"], name: "index_pickup_requests_on_ordergroup_id", using: :btree
+  add_index "pickup_requests", ["pickup"], name: "index_pickup_requests_on_pickup", using: :btree
 
   create_table "printer_job_updates", force: :cascade do |t|
     t.integer  "printer_job_id", null: false

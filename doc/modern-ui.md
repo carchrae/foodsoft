@@ -820,3 +820,42 @@ orders whose articles are added after they open (the items are not looked
 for again unless the household saves its items or presses the button);
 suppliers whose names start with a brand code (Purity: "ANIT OATS…"), where
 the first word is not the product.
+
+## Pickup help
+
+`/f/pickup_help` (Orders > Pickup help): a household that cannot collect its
+order on a pickup day asks for someone to do it and offers an amount.
+
+* **Asking.** Pick one of the pickup days ahead that the household has an
+  order for (`orders.pickup`, so all its orders of that day are covered), an
+  amount (up to $500, and within the household's credit) and a note. One
+  active request per household and day.
+* **Offering.** Every other household sees open requests and can take one
+  ("I will do it"); the asking household is emailed. Once taken, the two see
+  each other's email addresses and phone. The helper can step back (the
+  request is open again), the asking household can cancel until it is paid.
+* **On the pickup day** the helper gets a reminder, copied to the asking
+  household. **The day after**, the asking household is asked by email to say
+  whether the order arrived; the link opens the page at that request, with
+  "Yes, it arrived" and "No, it did not arrive" (it needs a login; nothing
+  happens by opening the link).
+* **Paying.** On "yes", or when there is still no answer more than 2 days
+  after the pickup day (`PickupRequest::CONFIRM_DAYS`), the amount moves from
+  the asking household's account to the helper's: two financial transactions
+  joined by a `FinancialLink`. On "no" nothing is paid, the request is marked
+  as reported and both are emailed to sort it out.
+
+Code: `PickupRequest` (table `pickup_requests`, migration
+`20261203120000_create_pickup_requests`), `PickupHelpController`,
+`PickupHelpSerializer`, `PickupHelpMailer` (a `Mailer` subclass, one text
+template), `PickupHelpJob`, `pickup_help_app.js`, `pickup_help_app.scss`,
+`pickup_help/show.html.haml`. Existing files touched: seven routes, one
+navigation item, the two sprockets manifests, the rake task
+`foodsoft:pickup_help` and its line in the 7:20 am block of
+`config/schedule.rb` (`PickupRequest.daily!` does the reminders, the
+confirmation emails and the unanswered payments). Needs `rake db:migrate`
+and a regenerated crontab on deploy. Emails for what members do on the page
+go through Resque; the daily ones are sent by the rake task itself.
+
+Not covered: specs; telling members that a new request was posted (they see
+it on the page only); requests nobody takes simply lapse after the day.

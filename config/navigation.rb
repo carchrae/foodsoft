@@ -26,6 +26,7 @@ SimpleNavigation::Configuration.run do |navigation|
       subnav.item :orders, I18n.t('navigation.orders.manage'), orders_path, if: Proc.new { current_user.role_orders? }
       subnav.item :recurring_orders, 'Recurring orders', recurring_orders_path, if: Proc.new { current_user.ordergroup }
       subnav.item :order_stats, 'Statistics', order_stats_path
+      subnav.item :pickup_help, 'Pickup help', pickup_help_path, if: Proc.new { current_user.ordergroup }
       subnav.item :pickups, I18n.t('navigation.orders.pickups'), pickups_path #, if: Proc.new { current_user.role_pickups? }
     end
 

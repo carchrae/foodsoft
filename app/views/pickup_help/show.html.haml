@@ -1,0 +1,11 @@
+-# Pickup help. Rendered client-side by pickup_help_app.js from data-url.
+- title 'Pickup help', false
+- content_for :head do
+  :javascript
+    document.documentElement.className += ' fs-modern';
+#pickup-help-app{data: {url: data_pickup_help_path, home: root_path, request: params[:request].to_i}}
+  .ph-boot
+    %p.muted Loading…
+    %noscript
+      .alert.alert-danger This page needs JavaScript.
+= render 'ordering/vue_runtime', boot_selector: '.ph-boot', fallback_url: root_path

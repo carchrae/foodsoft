@@ -1,0 +1,36 @@
+- helper = @helper.try(:name)
+- case @kind
+- when 'taken'
+  = "#{helper} has offered to pick up your order on #{@day}, for the #{@amount} you offered."
+  \
+  = "They will get a reminder that morning, with a copy to you. Afterwards you will be asked to confirm that it arrived; the #{@amount} moves from your account to theirs when you confirm, or #{PickupRequest::CONFIRM_DAYS} days after the pickup day if you do not answer."
+  \
+  = "You can cancel the request until then."
+- when 'withdrawn'
+  = "#{@detail} can no longer pick up your order on #{@day}. Your request is open again for someone else to take."
+- when 'cancelled'
+  = "#{@asking.name} has cancelled the request to pick up their order on #{@day}. You do not need to collect it."
+- when 'reminder'
+  = "Today is the pickup day. #{helper} is picking up the order of #{@asking.name}, for #{@amount}."
+  \
+  = "#{@asking.name}: once it has arrived, please confirm it at the link below. Without an answer it counts as delivered #{PickupRequest::CONFIRM_DAYS} days after the pickup day."
+- when 'confirm'
+  = "#{helper} was going to pick up your order on #{@day}. Did it arrive?"
+  \
+  = "Please say yes or no at the link below. If it arrived, #{@amount} moves from your account to theirs. If you do not answer by #{@request.confirm_by.strftime('%A, %-d %B')}, it counts as delivered."
+- when 'paid'
+  - if @request.auto_confirmed
+    = "#{@amount} has been moved from the account of #{@asking.name} to #{helper} for the pickup on #{@day}. There was no answer within #{PickupRequest::CONFIRM_DAYS} days, so it counts as delivered."
+  - else
+    = "#{@asking.name} confirmed the delivery. #{@amount} has been moved from their account to #{helper} for the pickup on #{@day}. Thank you!"
+- when 'disputed'
+  = "#{@asking.name} reported that their order for #{@day} was not delivered, so the #{@amount} has not been paid."
+  \
+  = "Please get in touch with each other to sort it out. If you cannot, reply to this email."
+\
+- if @orders.any? && %w[taken reminder].include?(@kind)
+  = "Orders to collect: #{@orders.join(', ')}"
+- if @request.note.present? && %w[taken reminder].include?(@kind)
+  = "Note: #{@request.note}"
+\
+= @url

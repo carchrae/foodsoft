@@ -117,6 +117,15 @@ Foodsoft::Application.routes.draw do
       post :apply
     end
 
+    # Pickup help (Vue): ask another household to collect your order. See PickupHelpController.
+    get  'pickup_help',               to: 'pickup_help#show',     as: :pickup_help
+    get  'pickup_help/data',          to: 'pickup_help#data',     as: :data_pickup_help
+    post 'pickup_help',               to: 'pickup_help#create'
+    post 'pickup_help/:id/take',      to: 'pickup_help#take'
+    post 'pickup_help/:id/withdraw',  to: 'pickup_help#withdraw'
+    post 'pickup_help/:id/cancel',    to: 'pickup_help#cancel'
+    post 'pickup_help/:id/confirm',   to: 'pickup_help#confirm'
+
     resources :group_order_articles
 
     resources :order_comments, only: [:new, :create]
