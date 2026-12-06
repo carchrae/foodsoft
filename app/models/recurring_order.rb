@@ -200,10 +200,13 @@ class RecurringOrder
     prune_applied
     entry = {
       'at' => Time.now.iso8601, 'order_id' => order.id, 'order' => OrderCatalogueSerializer.order_label(order), 'auto' => auto,
-      'added' => added.map { |r| "#{r[:quantity]} x #{r[:article][:name]} (#{r[:article][:unit]})" },
-      'skipped' => skipped.map { |r| "#{r[:label]}: #{self.class.reason(r)}" } +
-                   failed.map { |r| "#{r[:label]}: not enough credit" } +
-                   unlisted.map { |r| "#{r[:label]}: #{r[:article][:name]} could not be added to the order" },
+      # both by name, as they are read in the email and the log
+      'added' => added.sort_by { |r| r[:article][:name].to_s.downcase }
+                      .map { |r| "#{r[:quantity]} x #{r[:article][:name]} (#{r[:article][:unit]})" },
+      'skipped' => (skipped.map { |r| "#{r[:label]}: #{self.class.reason(r)}" } +
+                    failed.map { |r| "#{r[:label]}: not enough credit" } +
+                    unlisted.map { |r| "#{r[:label]}: #{r[:article][:name]} could not be added to the order" })
+                   .sort_by(&:downcase),
     }
     # a retry that fails the same way (still not enough credit) is not worth a second line
     last = log.first
@@ -352,7 +355,7 @@ class RecurringOrder
     article = row[:article]
     per = row[:per] == 'lb' ? '/lb' : " per #{row[:per]}"
     case row[:status]
-    when 'none' then 'nothing listed'
+    when 'none' then 'nothing matched'
     when 'price' then "#{article[:name]} is $#{format('%.2f', article[:compare_price])}#{per}, over the limit of $#{format('%.2f', row[:limit])}"
     when 'big' then "one #{article[:unit]} of #{article[:name]} is more than the maximum"
     when 'unit' then "#{article[:name]} is sold by #{article[:unit]}, which cannot be compared"
@@ -453,9 +456,11 @@ class RecurringOrder
   def announce(order, entry)
     group_order = order.group_orders.where(ordergroup_id: @ordergroup.id).first
     return unless group_order
-    message = "Your recurring items were added to this order: #{entry['added'].join('; ')}."
-    message += " Not added: #{entry['skipped'].join('; ')}." if entry['skipped'].any?
-    message += ' You can change or remove them on the ordering page while the order is open.'
+    # the mail puts this inside a <p> as html: one item per line
+    lines = ->(list) { list.map { |s| "<br/>&bull; #{ERB::Util.html_escape(s)}" }.join }
+    message = "Your recurring items were added to this order:#{lines.call(entry['added'])}"
+    message += "<br/><br/>Not added:#{lines.call(entry['skipped'])}" if entry['skipped'].any?
+    message += '<br/><br/>You can change or remove them on the ordering page while the order is open.'
     Resque.remove_delayed(UserNotifier, FoodsoftConfig.scope, 'email_updated_group_order', group_order.id, ORDER_SAVED_MESSAGE)
     UserNotifier.queue_order_updated_email(delay: 1.minute, group_order_id: group_order.id, message: message)
   rescue StandardError => e
