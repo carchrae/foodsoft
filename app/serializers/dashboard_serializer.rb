@@ -45,6 +45,7 @@ class DashboardSerializer
         orders: @view.group_orders_path,
         ordering_all: @view.ordering_index_path,
         order_stats: @view.order_stats_path,
+        recurring_orders: (@ordergroup ? @view.recurring_orders_path : nil),
         pickup_help: @view.pickup_help_path,
         search: @view.search_dashboard_path,
         orders_archive: @view.archive_group_orders_path,

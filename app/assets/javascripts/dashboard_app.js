@@ -65,6 +65,7 @@
     orderStats: 'Statistics',
     orderStatsTitle: 'What usually fills?',
     orderStatsHint: 'How past orders went, and which items are certain, likely or unlikely to fill a case',
+    recurringHint: 'Want the same items on every order?', recurringLink: 'Set up recurring orders',
     view: 'View',
     casesToFill: function (n) { return n + (n === 1 ? ' case' : ' cases') + ' to fill'; },
     casesFilled: function (n) { return n + (n === 1 ? ' case' : ' cases') + ' filled'; },
@@ -707,6 +708,7 @@
       '      <button type="button" class="da-btn da-search-clear" :disabled="!q" @click="clearSearch">{{ T.clear }}</button>' +
       '    </div>' +
       '    <p class="da-search-hint" v-if="q.length < 2">{{ T.searchHint }}</p>' +
+      '    <p class="da-search-hint" v-if="q.length < 2 && d.urls.recurring_orders">{{ T.recurringHint }} <a :href="d.urls.recurring_orders">{{ T.recurringLink }}</a></p>' +
       '    <div class="da-card da-results" v-if="q.length >= 2 && (search || searchError)">' +
       '      <p class="da-empty" v-if="searchError">{{ T.searchError }}</p>' +
       '      <p class="da-empty" v-else-if="!search.open.length && !search.articles.length && !search.older_articles.length">{{ T.searchNone }}</p>' +
