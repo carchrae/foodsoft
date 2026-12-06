@@ -70,6 +70,11 @@
     addAlternative: 'Add an alternative',
     alternativeHint: 'Used when nothing fits the choices above it, or what fits is over your price limit.',
     moveUp: 'Prefer this one', removeChoice: 'Remove',
+    similarHint: function (supplier) { return 'Pick a similar item from ' + supplier + ', or'; }, typeInstead: 'type words instead',
+    similarFilter: 'Filter the list…', similarNone: 'Nothing else like this was listed in the past year.', similarNoMatch: 'Nothing in the list matches.',
+    similarMore: function (n, product) { return 'Show ' + n + ' more ' + product + '…'; },
+    priceFrom: function (date) { return 'price from ' + date; },
+    pickedFrom: 'Picked from', pickAnother: 'Pick another', pickItem: 'Pick from a list',
     amount: 'How much',
     atLeast: 'At least', upTo: 'Up to',
     amountWeight: function (lo, hi) { return lo === hi ? 'about ' + lo + ' lb' : 'about ' + lo + ' to ' + hi + ' lb'; },
@@ -141,6 +146,43 @@
     if (w.length > 3 && /s$/.test(w) && !/ss$/.test(w)) w = w.slice(0, -1);
     return w === 'bagged' ? 'bag' : w;
   }
+
+  // the words an item starts with when it is set up from an article:
+  // the product, and the next word when there is one (usually the variety)
+  function startWords(a) {
+    var words = [];
+    a.tokens.forEach(function (t) {
+      if (t.kind === 'product' || (t.kind === 'word' && words.length === 1)) words.push(t.text);
+    });
+    if (!words.length && a.tokens.length) words.push(a.tokens[0].text);
+    // bananas: the ripeness stage ("2/3", "4/5") is part of the variety
+    if (words.length && stem(words[0]) === 'banana') {
+      a.tokens.forEach(function (t) { if (/^\d\/\d$/.test(t.text) && words.indexOf(t.text) < 0) words.push(t.text); });
+    }
+    return words;
+  }
+  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  // "2026-11-02" -> "2 Nov 2026"
+  function shortDate(iso) {
+    var m = /^(\d{4})-(\d\d)-(\d\d)/.exec(String(iso || ''));
+    return m ? Number(m[3]) + ' ' + MONTHS[Number(m[2]) - 1] + ' ' + m[1] : '';
+  }
+  // does the article's name have every word of the choice and none it avoids (RecurringMatch fits?)
+  function fits(a, choice) {
+    var has = function (w) { return a.tokens.some(function (t) { return sameWord(t.text, bare(w)); }); };
+    var need = choice.filter(function (w) { return !isAvoid(w); });
+    return need.length > 0 && need.every(has) && !choice.filter(isAvoid).some(has);
+  }
+  // what to search for to find every article of a product: "APPLES" -> "apple", "BERRIES" -> "berr"
+  function searchStem(word) {
+    var w = String(word || '').toLowerCase(), s = stem(w), n = 0;
+    while (n < w.length && n < s.length && w.charAt(n) === s.charAt(n)) n++;
+    return n >= 3 ? w.slice(0, n) : w;
+  }
+  var SIMILAR_SHOWN = 6;
+  // what the editor keeps beside each choice: blank (added, nothing picked or typed yet: not saved),
+  // picking (the list of similar items is open), from (the article it was picked from: its name gives the chips)
+  function newMeta(blank) { return { blank: !!blank, picking: !!blank, from: null, filter: '', more: false }; }
 
   var App = {
     props: ['dataUrl', 'homeUrl'],
@@ -337,7 +379,8 @@
           id: null, supplier_id: last || (open ? open.id : (this.d.suppliers[0] || {}).id), article: null, order_note: '',
           query: '', results: null, searching: false,
           choices: [], quantity: 1, max: 1, limit_type: 'default', limit_pct: this.d.default_pct, limit_price: '',   // limit_price mirrors limit_pct
-          follow: false, paused: false, history: null, historyBusy: false, wordInput: {}, avoidInput: {}
+          follow: false, paused: false, history: null, historyBusy: false, wordInput: {}, avoidInput: {},
+          meta: [], similar: null, similarFor: null, similarBusy: false
         };
         this.search();
       },
@@ -351,7 +394,8 @@
           quantity: item.quantity, max: item.quantity + item.tolerance,
           limit_type: item.limit_type, limit_pct: item.limit_type === 'pct' ? item.limit_value : this.d.default_pct,
           limit_price: '',
-          follow: !!item.follow, paused: !!item.paused, history: null, historyBusy: false, wordInput: {}, avoidInput: {}
+          follow: !!item.follow, paused: !!item.paused, history: null, historyBusy: false, wordInput: {}, avoidInput: {},
+          meta: item.choices.map(function () { return newMeta(); }), similar: null, similarFor: null, similarBusy: false
         };
         this.priceFromPct();
         this.refreshHistory();
@@ -373,14 +417,11 @@
         }, 250);
       },
       pickArticle: function (a) {
-        var e = this.editor, words = [];
+        var e = this.editor;
         e.article = a;
-        // the product, and the next word when there is one (usually the variety)
-        a.tokens.forEach(function (t) {
-          if (t.kind === 'product' || (t.kind === 'word' && words.length === 1)) words.push(t.text);
-        });
-        if (!words.length && a.tokens.length) words.push(a.tokens[0].text);
-        e.choices = [words];
+        e.choices = [startWords(a)];
+        e.meta = [newMeta()];
+        e.similar = null;
         this.priceFromPct();
         this.refreshHistory();
       },
@@ -390,18 +431,20 @@
         this.search();
       },
       isAvoid: isAvoid,
+      // a price that is not from an open order (or the catalogue) is as old as the last order that listed the article
+      priceDate: function (a) { return !a.open && a.last ? T.priceFrom(shortDate(a.last)) : ''; },
       bare: bare,
       hasWord: function (choice, text) { return choice.some(function (w) { return !isAvoid(w) && sameWord(w, text); }); },
       // the words of a choice that are not chips of the article's name
-      extraWords: function (choice) {
-        var tokens = this.editorTokens;
+      extraWords: function (choice, index) {
+        var tokens = this.tokensFor(index);
         return choice.filter(function (w) { return !isAvoid(w) && !tokens.some(function (t) { return sameWord(t.text, w); }); });
       },
       // the words the article must not have, without their minus
       avoidWords: function (choice) { return choice.filter(isAvoid).map(bare); },
       // keep the words in the order of the article's name, typed words after them, words to avoid last
-      orderWords: function (choice) {
-        var tokens = this.editorTokens, out = [], want = choice.filter(function (w) { return !isAvoid(w); });
+      orderWords: function (choice, index) {
+        var tokens = this.tokensFor(index), out = [], want = choice.filter(function (w) { return !isAvoid(w); });
         tokens.forEach(function (t) { if (want.some(function (w) { return sameWord(w, t.text); })) out.push(t.text); });
         want.forEach(function (w) { if (!out.some(function (o) { return sameWord(o, w); })) out.push(w); });
         choice.filter(isAvoid).forEach(function (w) {
@@ -415,7 +458,7 @@
         var next = this.hasWord(choice, text) ? choice.filter(function (w) { return isAvoid(w) || !sameWord(w, text); })
                                               : choice.filter(function (w) { return !(isAvoid(w) && sameWord(bare(w), text)); }).concat([text]);
         if (!next.some(function (w) { return !isAvoid(w); })) return;   // a choice needs a word to look for
-        e.choices.splice(index, 1, this.orderWords(next));
+        e.choices.splice(index, 1, this.orderWords(next, index));
         this.refreshHistory();
       },
       removeAvoid: function (index, text) {
@@ -437,22 +480,88 @@
           choice.push(w);
         });
         if (!choice.some(function (w) { return !isAvoid(w); })) return;
-        e.choices.splice(index, 1, this.orderWords(choice));
+        e.choices.splice(index, 1, this.orderWords(choice, index));
+        e.meta[index].blank = false;
         this.refreshHistory();
       },
+      // an alternative starts as a list of similar items to pick from
       addChoice: function () {
-        var e = this.editor, product = e.choices[0] ? e.choices[0][0] : null;
+        var e = this.editor, product = this.productWord();
         e.choices.push(product ? [product] : []);
-        this.refreshHistory();
+        e.meta.push(newMeta(true));
+        this.loadSimilar();
       },
       removeChoice: function (index) {
         this.editor.choices.splice(index, 1);
+        this.editor.meta.splice(index, 1);
         this.refreshHistory();
       },
       preferChoice: function (index) {
-        var c = this.editor.choices.splice(index, 1)[0];
-        this.editor.choices.splice(index - 1, 0, c);
+        var e = this.editor, c = e.choices.splice(index, 1)[0], m = e.meta.splice(index, 1)[0];
+        e.choices.splice(index - 1, 0, c);
+        e.meta.splice(index - 1, 0, m);
         this.refreshHistory();
+      },
+
+      // ---- picking an alternative from the similar items ----
+      // the chips of a choice: the name of the article it was picked from, else of the item's own
+      tokensFor: function (index) {
+        var m = this.editor.meta[index];
+        return m && m.from ? m.from.tokens : this.editorTokens;
+      },
+      productWord: function () {
+        var first = (this.editor.choices[0] || []).filter(function (w) { return !isAvoid(w); })[0];
+        return first || (this.editorTokens[0] || {}).text || null;
+      },
+      // everything of the supplier that has the product in its name, asked for once
+      loadSimilar: function () {
+        var self = this, e = this.editor, product = this.productWord();
+        if (!e || e.similarBusy || (e.similar && e.similarFor === product)) return;
+        if (!product) { e.similar = []; return; }
+        e.similarBusy = true;
+        request('GET', this.d.urls.articles + '?all=1&supplier_id=' + encodeURIComponent(e.supplier_id) + '&q=' + encodeURIComponent(searchStem(product)))
+          .then(function (res) {
+            if (self.editor !== e) return;
+            e.similarBusy = false;
+            e.similarFor = product;
+            e.similar = res.ok ? res.json.articles : [];
+          }, function () { e.similarBusy = false; e.similarFor = product; e.similar = []; });
+      },
+      // What choice `index` can be picked from: the same product, not already
+      // covered by another choice, one row per variety (the pack nearest the
+      // item's own first), narrowed by what is typed in the filter.
+      similarList: function (index) {
+        var e = this.editor, product = this.productWord(), unit = String(e.article.unit).toLowerCase();
+        var others = e.choices.filter(function (c, j) { return j !== index && c.length > 1; });
+        var rows = (e.similar || []).filter(function (a) {
+          return a.tokens.length && sameWord(a.tokens[0].text, product) && !others.some(function (c) { return fits(a, c); });
+        }).map(function (a, n) { return { a: a, n: n, rank: String(a.unit).toLowerCase() === unit ? 0 : 1 }; });
+        rows.sort(function (x, y) { return x.rank - y.rank || x.n - y.n; });
+        var seen = {}, all = [];
+        rows.forEach(function (r) {
+          var key = startWords(r.a).map(stem).join(' ');
+          if (!seen[key]) { seen[key] = true; all.push(r.a); }
+        });
+        var m = e.meta[index], words = String(m.filter || '').toLowerCase().split(/\s+/).filter(function (w) { return w; });
+        var found = all.filter(function (a) { var name = a.name.toLowerCase(); return words.every(function (w) { return name.indexOf(w) >= 0; }); });
+        var shown = m.more || words.length ? found : found.slice(0, SIMILAR_SHOWN);
+        return { total: all.length, shown: shown, hidden: found.length - shown.length, product: product };
+      },
+      pickSimilar: function (index, a) {
+        var e = this.editor, m = e.meta[index];
+        m.from = a; m.blank = false; m.picking = false; m.filter = ''; m.more = false;
+        e.choices.splice(index, 1, startWords(a));
+        this.refreshHistory();
+      },
+      openPicker: function (index) {
+        this.editor.meta[index].picking = true;
+        this.loadSimilar();
+      },
+      // back to the words: a variety the supplier has not listed
+      typeWords: function (index) {
+        var m = this.editor.meta[index];
+        m.picking = false;
+        if (m.blank) { m.blank = false; this.refreshHistory(); }
       },
       step: function (field, by) {
         var e = this.editor;
@@ -500,7 +609,7 @@
         var e = this.editor;
         return {
           id: e.id, supplier_id: e.supplier_id, paused: e.paused,
-          choices: e.choices.filter(function (c) { return c.some(function (w) { return !isAvoid(w); }); }),
+          choices: e.choices.filter(function (c, i) { return !e.meta[i].blank && c.some(function (w) { return !isAvoid(w); }); }),
           quantity: e.quantity, tolerance: e.max - e.quantity, ref_article_id: e.article.id,
           order_note: String(e.order_note || '').trim() || null,
           limit_type: e.limit_type,
@@ -665,7 +774,7 @@
       '        <ul v-if="editor.results" class="ro-results">' +
       '          <li v-for="a in editor.results" :key="a.id"><button type="button" @click="pickArticle(a)">' +
       '            <span class="ro-result-name">{{ a.name }} <i v-if="a.open" class="ro-chip ro-chip-add">{{ T.inOpenOrder }}</i><i v-else-if="a.catalogue" class="ro-chip ro-chip-choice">{{ T.inCatalogue }}</i></span>' +
-      '            <small>{{ a.unit }} · {{ money(a.price) }}<template v-if="a.per === \'lb\' && a.unit.toLowerCase() !== \'lb\'"> · {{ money(a.compare_price) }}/lb</template></small>' +
+      '            <small>{{ a.unit }} · {{ money(a.price) }}<template v-if="a.per === \'lb\' && a.unit.toLowerCase() !== \'lb\'"> · {{ money(a.compare_price) }}/lb</template><template v-if="priceDate(a)"> · {{ priceDate(a) }}</template></small>' +
       '          </button></li>' +
       '        </ul>' +
       '      </template>' +
@@ -680,12 +789,32 @@
       '        <div v-for="(c, i) in editor.choices" :key="i" class="ro-choice">' +
       '          <div class="ro-choice-head"><span>{{ i === 0 ? T.firstChoice : T.alternative(i) }}</span>' +
       '            <span v-if="editor.choices.length > 1" class="ro-choice-tools">' +
-      '              <a v-if="i > 0" href="#" @click.prevent="preferChoice(i)">↑ {{ T.moveUp }}</a>' +
+      '              <a v-if="i > 0 && !editor.meta[i].picking && !editor.meta[i].from" href="#" @click.prevent="openPicker(i)">{{ T.pickItem }}</a>' +
+      '              <a v-if="i > 0 && !editor.meta[i].blank" href="#" @click.prevent="preferChoice(i)">↑ {{ T.moveUp }}</a>' +
       '              <a href="#" @click.prevent="removeChoice(i)">{{ T.removeChoice }}</a>' +
       '            </span></div>' +
-      '          <div class="ro-chips">' +
-      '            <button v-for="t in editorTokens" :key="t.key" type="button" class="ro-word" :class="[\'ro-word-\' + t.kind, {on: hasWord(c, t.text)}]" @click="toggleWord(i, t.text)">{{ t.text }}</button>' +
-      '            <button v-for="w in extraWords(c)" :key="\'x\' + w" type="button" class="ro-word ro-word-extra on" @click="toggleWord(i, w)">{{ w }} ×</button>' +
+      '          <div v-if="editor.meta[i].picking" class="ro-similar">' +
+      '            <p class="ro-hint">{{ T.similarHint(editorSupplier.name) }} <a href="#" @click.prevent="typeWords(i)">{{ T.typeInstead }}</a>.</p>' +
+      '            <p v-if="!editor.similar" class="muted">{{ T.searching }}</p>' +
+      '            <div v-else><template v-for="list in [similarList(i)]" :key="0">' +
+      '              <p v-if="!list.total" class="ro-empty">{{ T.similarNone }}</p>' +
+      '              <template v-else>' +
+      '                <input type="search" class="ro-search ro-similar-filter" v-model="editor.meta[i].filter" :placeholder="T.similarFilter">' +
+      '                <p v-if="!list.shown.length" class="ro-empty">{{ T.similarNoMatch }}</p>' +
+      '                <ul class="ro-results">' +
+      '                  <li v-for="a in list.shown" :key="a.id"><button type="button" @click="pickSimilar(i, a)">' +
+      '                    <span class="ro-result-name">{{ a.name }} <i v-if="a.open" class="ro-chip ro-chip-add">{{ T.inOpenOrder }}</i><i v-else-if="a.catalogue" class="ro-chip ro-chip-choice">{{ T.inCatalogue }}</i></span>' +
+      '                    <small>{{ a.unit }} · {{ money(a.price) }}<template v-if="a.per === \'lb\' && a.unit.toLowerCase() !== \'lb\'"> · {{ money(a.compare_price) }}/lb</template><template v-if="priceDate(a)"> · {{ priceDate(a) }}</template></small>' +
+      '                  </button></li>' +
+      '                  <li v-if="list.hidden > 0"><button type="button" class="ro-similar-more" @click="editor.meta[i].more = true">{{ T.similarMore(list.hidden, list.product) }}</button></li>' +
+      '                </ul>' +
+      '              </template>' +
+      '            </template></div>' +
+      '          </div>' +
+      '          <p v-if="!editor.meta[i].picking && editor.meta[i].from" class="ro-picked">{{ T.pickedFrom }} <strong>{{ editor.meta[i].from.name }}</strong> · {{ editor.meta[i].from.unit }} · {{ money(editor.meta[i].from.price) }}<template v-if="priceDate(editor.meta[i].from)"> ({{ priceDate(editor.meta[i].from) }})</template> <a href="#" @click.prevent="openPicker(i)">{{ T.pickAnother }}</a></p>' +
+      '          <div v-if="!editor.meta[i].picking" class="ro-chips">' +
+      '            <button v-for="t in tokensFor(i)" :key="t.key" type="button" class="ro-word" :class="[\'ro-word-\' + t.kind, {on: hasWord(c, t.text)}]" @click="toggleWord(i, t.text)">{{ t.text }}</button>' +
+      '            <button v-for="w in extraWords(c, i)" :key="\'x\' + w" type="button" class="ro-word ro-word-extra on" @click="toggleWord(i, w)">{{ w }} ×</button>' +
       '            <input type="text" class="ro-word-input" v-model="editor.wordInput[i]" :placeholder="T.addWord" @keydown.enter.prevent="addWords(i)" @blur="addWords(i)">' +
       '            <button v-for="w in avoidWords(c)" :key="\'n\' + w" type="button" class="ro-word ro-word-avoid on" @click="removeAvoid(i, w)">{{ T.not }} {{ w }} ×</button>' +
       '            <input type="text" class="ro-word-input ro-avoid-input" v-model="editor.avoidInput[i]" :placeholder="T.avoidWord" @keydown.enter.prevent="addWords(i, true)" @blur="addWords(i, true)">' +

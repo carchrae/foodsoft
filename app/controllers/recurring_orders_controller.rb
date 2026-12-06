@@ -7,6 +7,7 @@
 #   PUT  /recurring_orders            save items and settings ({auto, default_pct, items});
 #                                     in automatic mode the open orders get the items right away
 #   GET  /recurring_orders/articles   ?supplier_id=&q= articles to base an item on
+#                                     (&all=1: the longer list an alternative is picked from)
 #   POST /recurring_orders/history    {item} what a draft item would have matched over
 #                                     the past year, the price range and a suggested limit
 #   POST /recurring_orders/apply      {order_id} add the previewed items to one open order now
@@ -31,7 +32,7 @@ class RecurringOrdersController < ApplicationController
   end
 
   def articles
-    render json: {articles: RecurringOrdersSerializer.articles(params[:supplier_id], params[:q])}
+    render json: {articles: RecurringOrdersSerializer.articles(params[:supplier_id], params[:q], all: params[:all].present?)}
   end
 
   def history

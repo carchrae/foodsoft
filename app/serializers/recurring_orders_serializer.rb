@@ -3,6 +3,7 @@
 # each open order would get, and the recent runs.
 class RecurringOrdersSerializer
   ARTICLE_LIMIT = 40
+  SIMILAR_LIMIT = 300   # every variety of one product, for picking an alternative
 
   def initialize(recurring, view)
     @recurring = recurring
@@ -29,7 +30,7 @@ class RecurringOrdersSerializer
   # the past year, one per name and unit (the newest row), open orders first.
   # While an open order lets recurring items add from the catalogue
   # (RecurringOrder.can_add?), the catalogue articles it offers come after those.
-  def self.articles(supplier_id, query)
+  def self.articles(supplier_id, query, all: false)
     words = query.to_s.downcase.scan(/[a-z0-9#\/]+/).first(5)
     scope = OrderArticle.unscoped.joins(:article, :order)
                         .where(orders: {supplier_id: supplier_id.to_i})
@@ -59,7 +60,7 @@ class RecurringOrdersSerializer
     found.sort_by do |a|
       # open orders first, then names that start with what was typed, the catalogue last
       [a[:open] ? 0 : 1, words.any? && a[:name].downcase.start_with?(words.first) ? 0 : 1, a[:catalogue] ? 1 : 0, a[:name]]
-    end.first(ARTICLE_LIMIT)
+    end.first(all ? SIMILAR_LIMIT : ARTICLE_LIMIT)
   end
 
   # catalogue articles matching the words that a recurring item could add to an open order of the supplier

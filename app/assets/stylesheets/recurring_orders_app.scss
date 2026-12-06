@@ -113,6 +113,11 @@ $ro-radius: 10px;
   .ro-choice { margin: 0 0 8px; padding: 8px 10px; border: 1px solid $ro-line; border-radius: 8px; }
   .ro-choice-head { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 6px; font-size: 12px; font-weight: 600; color: $ro-muted;
     a { margin-left: 10px; font-weight: normal; color: $ro-green-dark; } }
+  // an alternative, picked from the similar items of the supplier
+  .ro-similar { .ro-hint { margin-bottom: 6px; a { color: $ro-green-dark; } } .ro-results { margin-top: 6px; } }
+  .ro-search.ro-similar-filter { display: block; width: 100%; height: 36px; box-sizing: border-box; font-size: 14px; }
+  .ro-results button.ro-similar-more { color: $ro-green-dark; }
+  .ro-picked { margin: 0 0 6px; font-size: 13px; color: $ro-muted; strong { color: $ro-ink; } a { margin-left: 6px; color: $ro-green-dark; } }
   .ro-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
   .ro-word { min-height: 34px; padding: 4px 12px; border: 1px solid #ccc; border-radius: 17px; background: #fff; color: $ro-muted; font-size: 14px; cursor: pointer;
     &.on { border-color: $ro-green; background: $ro-green-bg; color: $ro-green-dark; font-weight: 600; }
