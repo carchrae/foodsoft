@@ -315,4 +315,21 @@ $(function () {
     });
 
     updateButtons($(document));
+
+    // The server-rendered "to fill" number counts tolerance on top of a whole
+    // number of cases as the start of a new case (12 wanted + 5 tolerance of a
+    // 12 case reads "7 to fill"). Tolerance only ever completes a case that a
+    // wanted quantity has started, so such a row is not short: clear it, the
+    // way recalculate() does after the first click. Deferred: the view's own
+    // ready block, which calls addData(), is registered after this one.
+    setTimeout(function () {
+        for (var item in unit) {
+            var total = quantityOthers[item] + Number($('#q_' + item).val());
+            if (!(unit[item] > 0) || isNaN(total) || total % unit[item] !== 0) continue;
+            $('.missing_units_' + item)
+                .html('0')
+                .closest('.label').hide()
+                .closest('tr.order-article').removeClass('missing-many missing-few');
+        }
+    }, 0);
 });
