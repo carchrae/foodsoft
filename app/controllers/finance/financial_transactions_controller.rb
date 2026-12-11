@@ -43,7 +43,7 @@ class Finance::FinancialTransactionsController < ApplicationController
   def create
     @financial_transaction = FinancialTransaction.new(params[:financial_transaction])
     @financial_transaction.user = current_user
-    @financial_transaction.add_transaction!
+    notify_members @financial_transaction.add_transaction!
     redirect_to finance_ordergroup_transactions_url(@ordergroup), notice: I18n.t('finance.financial_transactions.controller.create.notice')
   rescue ActiveRecord::RecordInvalid => error
     flash.now[:alert] = error.message
@@ -66,7 +66,7 @@ class Finance::FinancialTransactionsController < ApplicationController
           note += " (#{amount})"
           amount -= ordergroup.financial_transaction_class_balance(type.financial_transaction_class)
         end
-        ordergroup.add_financial_transaction!(amount, note, @current_user, type)
+        notify_members ordergroup.add_financial_transaction!(amount, note, @current_user, type)
       end
     end
     redirect_to finance_ordergroups_url, notice: I18n.t('finance.financial_transactions.controller.create_collection.notice')
@@ -76,6 +76,17 @@ class Finance::FinancialTransactionsController < ApplicationController
   end
 
   protected
+
+  # Email the group's members about an entry made by hand on these pages
+  # (a deposit, a correction). Charges from settling or reopening an order and
+  # pickup help payments are not entered here, so they send nothing.
+  # Queued, and never allowed to fail the entry itself.
+  def notify_members(transaction)
+    return unless transaction.is_a?(FinancialTransaction) && transaction.amount != 0
+    UserNotifier.enqueue_in(10.seconds, 'account_entry', transaction.id)
+  rescue => error
+    logger.error "could not queue the account entry email for transaction #{transaction.try(:id)}: #{error}"
+  end
 
   def find_ordergroup
     @ordergroup = Ordergroup.find(params[:ordergroup_id])

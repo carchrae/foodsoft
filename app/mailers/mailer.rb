@@ -194,6 +194,18 @@ class Mailer < ActionMailer::Base
          subject: subject
   end
 
+  # Tell a member that a deposit or correction was entered on their group's
+  # account by hand; see Finance::FinancialTransactionsController#notify_members.
+  def account_entry(user, transaction)
+    @group = transaction.ordergroup
+    @transaction = transaction
+    @deposit = transaction.amount > 0
+
+    mail to: user,
+         subject: I18n.t(@deposit ? 'mailer.account_entry.deposit_subject' : 'mailer.account_entry.adjustment_subject',
+                         amount: ActionController::Base.helpers.number_to_currency(transaction.amount.abs))
+  end
+
   # Notify user that their ordergroup's balance (including open orders) is below
   # the minimum; see Ordergroup.remind_negative_balances. days_negative > 0 makes
   # it the repeat reminder.

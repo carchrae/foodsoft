@@ -1396,6 +1396,32 @@ en:
 
 
   mailer:
+    account_entry:
+      deposit_subject: "%{amount} has been credited to your account"
+      adjustment_subject: "%{amount} has been deducted from your account"
+      deposit_text: |
+        Dear %{group},
+
+        %{amount} has been credited to your account.
+
+        Note: %{note}
+        Entered by: %{entered_by}
+
+        Your account balance is now %{balance}. After the orders that haven't been charged yet, your credit is %{credit}.
+      adjustment_text: |
+        Dear %{group},
+
+        %{amount} has been deducted from your account.
+
+        Note: %{note}
+        Entered by: %{entered_by}
+
+        Your account balance is now %{balance}. After the orders that haven't been charged yet, your credit is %{credit}.
+      still_low: Your credit is still below %{minimum}, so please make a further deposit soon.
+      footer: |
+        You can see your account statement here: %{statement}
+
+        Kind regards from %{foodcoop}.
     dateformat: "%d %b"
     feedback:
       header: "%{user} wrote at %{date}:"

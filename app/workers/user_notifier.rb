@@ -129,6 +129,20 @@ class UserNotifier
   end
 
 
+  # a deposit or correction was entered by hand (Finance::FinancialTransactionsController)
+  def self.account_entry(args)
+    transaction = FinancialTransaction.find(args.first)
+    transaction.ordergroup.users.each do |user|
+      begin
+        Mailer.deliver_now_with_user_locale user do
+          Mailer.account_entry(user, transaction)
+        end
+      rescue => e
+        puts "account_entry: problem occurred #{e}"
+      end
+    end
+  end
+
   # No longer queued (Ordergroup.remind_negative_balances sends these daily);
   # kept so jobs queued before the upgrade still run.
   def self.negative_balance(args)

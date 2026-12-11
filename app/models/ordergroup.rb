@@ -112,13 +112,14 @@ class Ordergroup < Group
   end
 
   # Creates a new FinancialTransaction for this Ordergroup and updates the account_balance accordingly.
-  # Throws an exception if it fails.
+  # Throws an exception if it fails. Returns the transaction.
   def add_financial_transaction!(amount, note, user, transaction_type, link = nil)
     transaction do
       t = FinancialTransaction.new(ordergroup: self, amount: amount, note: note, user: user, financial_transaction_type: transaction_type, financial_link: link)
       t.save!
       self.account_balance = financial_transactions.sum('amount')
       save!
+      t
     end
   end
 

@@ -1,0 +1,8 @@
+- minimum = FoodsoftConfig[:minimum_balance] || 0
+- args = {group: @group.name, amount: number_to_currency(@transaction.amount.abs), note: @transaction.note, entered_by: show_user(@transaction.user), balance: number_to_currency(@group.account_balance), credit: number_to_currency(@group.ordering_balance)}
+= raw t(@deposit ? '.deposit_text' : '.adjustment_text', **args)
+- if @group.ordering_balance < minimum
+  \
+  = raw t('.still_low', minimum: number_to_currency(minimum))
+\
+= raw t('.footer', statement: my_ordergroup_url, foodcoop: FoodsoftConfig[:name])
