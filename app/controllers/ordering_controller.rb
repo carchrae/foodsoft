@@ -47,6 +47,8 @@ class OrderingController < ApplicationController
       funds: {
         account_balance: @ordergroup.account_balance.to_f.round(2),
         available_funds_without_open_orders: (@ordergroup.get_available_funds + @ordergroup.value_of_open_orders).to_f.round(2),
+        # closed, unsettled orders arriving in the next week (Ordergroup#ordering_funds)
+        grace_finished: (@ordergroup.value_of_orders_in_grace - snapshots.select { |s| s[:order][:in_grace] }.map { |s| s[:group_order][:price].to_f }.sum).to_f.round(2),
       },
       config: snapshots.first.try(:[], :config) || OrderingSerializer.config_json,
       urls: {legacy: group_orders_path, back: group_orders_path},

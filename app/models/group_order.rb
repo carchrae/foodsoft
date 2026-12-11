@@ -29,6 +29,8 @@ class GroupOrder < ApplicationRecord
     data = {}
     data[:account_balance] = ordergroup.nil? ? BigDecimal.new('+Infinity') : ordergroup.account_balance
     data[:available_funds] = ordergroup.nil? ? BigDecimal.new('+Infinity') : ordergroup.get_available_funds(self)
+    # other unsettled orders arriving in the next week, see Ordergroup#ordering_funds
+    data[:grace_funds] = ordergroup.nil? ? 0 : ordergroup.value_of_orders_in_grace(self)
 
     # load prices and other stuff....
     data[:order_articles] = {}
@@ -135,7 +137,8 @@ class GroupOrder < ApplicationRecord
   # be saved, so a member who is already short can reduce or keep their order.
   def ensure_minimum_balance!(old_price)
     return if ordergroup.nil? || price <= old_price
-    base = FoodsoftConfig[:charge_members_manually] ? ordergroup.account_balance : ordergroup.get_available_funds(self)
+    # orders arriving in the next week don't count against this one, see Ordergroup#ordering_funds
+    base = FoodsoftConfig[:charge_members_manually] ? ordergroup.account_balance : ordergroup.ordering_funds(self)
     raise InsufficientFunds if base - price < (FoodsoftConfig[:minimum_balance] || 0)
   end
 

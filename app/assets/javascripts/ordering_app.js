@@ -115,6 +115,16 @@
     saved: 'Saved',
     unsaved: 'Unsaved changes',
     lowCredit: function (min) { return 'Not enough credit to place this order (minimum ' + min + ').'; },
+    // grace period: orders arriving in the next 7 days don't count against each other
+    graceNotice: function (credit, pending) {
+      return 'Your credit is ' + credit + ', because ' + pending + ' of orders arriving in the next 7 days have not been settled yet. ' +
+        'You can still order: we presume your payment is on its way. If you have not topped up yet, please do so now.';
+    },
+    graceBlocked: function (name, over, available) {
+      return 'Not enough credit to place this order. Orders arriving in the next 7 days are not counted against you, but ' +
+        (name || 'this order') + ' is ' + over + ' more than the ' + available + ' you have available.';
+    },
+    graceShort: 'grace period',
     staleTitle: 'Someone else in your group saved this order in the meantime.',
     staleBody: 'Reload to see their changes. Your unsaved changes here will be lost.',
     reload: 'Reload',
@@ -767,8 +777,58 @@
         return this.baseFunds == null ? null : this.baseFunds - this.total;
       },
 
-      balanceOk: function () {
-        return this.newBalance == null || this.newBalance >= (this.cfg.minimum_balance || 0);
+      // Whether the order(s) may be saved; same rule as GroupOrder#ensure_minimum_balance!
+      // and Ordergroup#ordering_funds: unsettled orders arriving in the next week
+      // (the grace period) do not count against each other, so every order is
+      // checked on its own against what is left after the orders that do count.
+      // {ok, pending: value of the orders in the grace period,
+      //  failing: {name, over, available, others} for the first order that does not fit}
+      creditCheck: function () {
+        var min = this.cfg.minimum_balance || 0;
+        if (this.newBalance == null) return { ok: true, pending: 0, failing: null };
+        if (this.cfg.charge_members_manually) return { ok: this.newBalance >= min, pending: 0, failing: null };
+        var d = this.derived, self = this;
+        var totals = this.orders.map(function (o) {
+          var sum = 0;
+          o.categories.forEach(function (c) { c.articles.forEach(function (a) { if (d[a.id]) sum += d[a.id].price; }); });
+          return sum;
+        });
+        var base, pending;
+        if (this.combined) {
+          base = this.funds.available_funds_without_open_orders + (this.funds.grace_finished || 0);
+          pending = this.funds.grace_finished || 0;
+        } else {
+          base = this.funds.available_funds + (this.funds.grace_funds || 0);
+          pending = this.funds.grace_funds || 0;
+        }
+        var counted = 0; // open orders outside the grace period count against every order
+        this.orders.forEach(function (o, i) { if (o.order.in_grace) pending += totals[i]; else counted += totals[i]; });
+        var failing = null;
+        this.orders.forEach(function (o, i) {
+          if (failing || totals[i] <= 0) return;
+          var available = base - counted + (o.order.in_grace ? 0 : totals[i]) - min;
+          if (totals[i] > available + 0.005) {
+            // others: what the grace period leaves out for this order (nothing: the plain message will do)
+            failing = { name: self.combined ? o.order.name : null, over: totals[i] - available, available: Math.max(0, available),
+                        others: pending - (o.order.in_grace ? totals[i] : 0) };
+          }
+        });
+        // nothing in the grace period: the plain rule, as before
+        if (pending <= 0) return { ok: this.newBalance >= min, pending: 0, failing: null };
+        return { ok: !failing, pending: pending, failing: failing };
+      },
+
+      balanceOk: function () { return this.creditCheck.ok; },
+
+      // credit is below the minimum but saving is allowed thanks to the grace period
+      graceActive: function () {
+        return this.balanceOk && this.newBalance != null && this.newBalance < (this.cfg.minimum_balance || 0);
+      },
+
+      lowCreditMessage: function () {
+        var f = this.creditCheck.failing;
+        if (!f || !(f.others > 0.005)) return T.lowCredit(this.money(this.cfg.minimum_balance || 0));
+        return T.graceBlocked(f.name, this.money(f.over), this.money(f.available));
       },
 
       // more than 5 items and extra on every one of them: party time
@@ -1188,7 +1248,8 @@
       '      <h3>{{ T.help }}</h3>' +
       '      <div v-html="T.helpHtml"></div>' +
       '    </div>' +
-      '    <div class="oa-alert oa-alert-danger" v-if="!balanceOk">{{ T.lowCredit(money(cfg.minimum_balance || 0)) }}</div>' +
+      '    <div class="oa-alert oa-alert-danger" v-if="!balanceOk">{{ lowCreditMessage }}</div>' +
+      '    <div class="oa-alert oa-alert-warning" v-if="graceActive">{{ T.graceNotice(money(newBalance), money(creditCheck.pending)) }}</div>' +
       '  </header>' +
       '  <header class="oa-head" v-else-if="combined && state === \'ready\'">' +
       '    <div class="oa-titlebar">' +
@@ -1202,7 +1263,8 @@
       '      <h3>{{ T.help }}</h3>' +
       '      <div v-html="T.helpHtml"></div>' +
       '    </div>' +
-      '    <div class="oa-alert oa-alert-danger" v-if="!balanceOk">{{ T.lowCredit(money(cfg.minimum_balance || 0)) }}</div>' +
+      '    <div class="oa-alert oa-alert-danger" v-if="!balanceOk">{{ lowCreditMessage }}</div>' +
+      '    <div class="oa-alert oa-alert-warning" v-if="graceActive">{{ T.graceNotice(money(newBalance), money(creditCheck.pending)) }}</div>' +
       '  </header>' +
 
       // ---- toolbar (sticky) -----------------------------------------------
@@ -1294,10 +1356,11 @@
       '        <strong>{{ money(total) }}</strong>' +
       '        <small v-if="maxTotal > total">{{ T.upToTotal }} {{ money(maxTotal) }}</small>' +
       '      </div>' +
-      '      <div class="oa-balance" :class="balanceOk ? \'ok\' : \'bad\'" v-if="newBalance != null">' +
+      '      <div class="oa-balance" :class="balanceOk ? (graceActive ? \'grace\' : \'ok\') : \'bad\'" v-if="newBalance != null">' +
       '        <span class="oa-label oa-label-long">{{ cfg.charge_members_manually ? T.balanceAfter : T.creditAfter }}</span>' +
       '        <span class="oa-label oa-label-short">{{ cfg.charge_members_manually ? T.balanceShort : T.creditShort }}</span>' +
       '        <strong>{{ money(newBalance) }}</strong>' +
+      '        <small v-if="graceActive">{{ T.graceShort }}</small>' +
       '      </div>' +
       '      <div class="oa-gauge-wrap" v-if="helping" :class="{ celebrating: celebrating }" :title="celebrating ? T.celebrate : T.helpingDetail(helping.count, helping.total)">' +
       '        <img class="oa-party" v-if="celebrating" :src="celebrateUrl" :alt="T.celebrate">' +

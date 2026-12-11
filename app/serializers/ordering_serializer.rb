@@ -38,6 +38,9 @@ class OrderingSerializer
       funds: {
         account_balance: money(data[:account_balance]),
         available_funds: money(data[:available_funds]),
+        # other unsettled orders arriving in the next week; they don't count
+        # against this order (Ordergroup#ordering_funds)
+        grace_funds: money(data[:grace_funds]),
       },
       config: config_json,
       urls: urls_json,
@@ -59,6 +62,8 @@ class OrderingSerializer
       ends: @order.ends.try(:iso8601),
       ends_human: @view.format_datetime_timespec(@order.ends, '%k:%M %P on %A, %d %B').to_s.strip.presence,
       pickup: @order.pickup.try(:iso8601),
+      # arrives within the grace period: not counted against other orders (Ordergroup#ordering_funds)
+      in_grace: !!(@order.pickup && (Date.current..(Date.current + Ordergroup::ORDERING_GRACE_DAYS)).cover?(@order.pickup)),
       pickup_human: @view.format_date(@order.pickup),
       stockit: @order.stockit?,
       boxfill: !!@order.boxfill?,

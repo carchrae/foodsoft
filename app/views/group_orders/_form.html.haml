@@ -5,6 +5,8 @@
       #{data_to_js(@ordering_data)}
       setGroupBalance(#{group_balance});
       setMinimumBalance(#{FoodsoftConfig[:minimum_balance] or 0});
+      setOrderingGrace(#{FoodsoftConfig[:charge_members_manually] ? 0 : @ordering_data[:grace_funds].to_f});
+      updateBalance();
       setToleranceBehaviour(#{FoodsoftConfig[:tolerance_is_costly]});
       setStockit(#{@order.stockit?});
       // create List for search-feature (using list.js, http://listjs.com)
@@ -28,6 +30,10 @@
 
 - title t('.title'), false
 = render 'ordering/legacy_switch', order: @order
+- unless FoodsoftConfig[:charge_members_manually] || @ordering_data[:grace_funds].to_f <= 0
+  .alert.alert-warning.grace_notice{style: 'display: none'}
+    Your credit is negative, because #{number_to_currency(@ordering_data[:grace_funds])} of your other orders arriving in the next 7 days have not been settled yet.
+    You can still order: we presume your payment is on its way. If you have not topped up yet, please do so now.
 
 
 -if current_user.ordergroup

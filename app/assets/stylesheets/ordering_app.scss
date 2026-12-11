@@ -409,6 +409,7 @@ $oa-tap: 44px;
   .oa-label-short { display: none; }
   .oa-balance.ok strong { color: $oa-green-dark; }
   .oa-balance.bad strong { color: $oa-red; }
+  .oa-balance.grace strong, .oa-balance.grace small { color: darken($oa-amber, 15%); }
   .oa-actions { flex: 0 0 auto; display: flex; gap: 8px; align-items: center; }
 
   .oa-btn {

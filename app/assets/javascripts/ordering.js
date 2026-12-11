@@ -8,6 +8,7 @@
 var modified = false;           // indicates if anything has been clicked on this page
 var groupBalance = 0;           // available group money
 var minimumBalance = 0;         // minimum group balance for the order to be succesful
+var orderingGrace = 0;          // other unsettled orders arriving in the next week: they don't block this order
 var toleranceIsCostly = true;   // default tolerance behaviour
 var isStockit = false;          // Whether the order is from stock oder normal supplier
 
@@ -35,6 +36,10 @@ function setGroupBalance(amount) {
 
 function setMinimumBalance(amount) {
     minimumBalance = amount;
+}
+
+function setOrderingGrace(amount) {
+    orderingGrace = amount || 0;
 }
 
 function addData(orderArticleId, itemPrice, itemUnit, itemSubtotal, itemQuantityOthers, itemToleranceOthers, allocated, available) {
@@ -250,7 +255,10 @@ function updateBalance() {
     $('.total_balance').val(I18n.l("currency", balance));
     // determine bgcolor and submit button state according to balance
     var bgcolor = '';
-    if (balance < minimumBalance) {
+    // grace period: other unsettled orders arriving in the next week are presumed
+    // paid for and don't count against this one (Ordergroup#ordering_funds)
+    $('.grace_notice').toggle(balance < minimumBalance && balance + orderingGrace >= minimumBalance);
+    if (balance + orderingGrace < minimumBalance) {
         bgcolor = '#FF0000';
         $('.submit-button').attr('disabled', 'disabled')
     } else {

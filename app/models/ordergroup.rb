@@ -73,6 +73,37 @@ class Ordergroup < Group
     account_balance - value_of_open_orders(exclude) - value_of_finished_orders(exclude)
   end
 
+  ORDERING_GRACE_DAYS = 7
+
+  # Value of this group's unsettled orders (open, or finished and not yet
+  # closed) that arrive within the next ORDERING_GRACE_DAYS days, by pickup date.
+  # * exclude (GroupOrder): exclude this GroupOrder from the calculation
+  def value_of_orders_in_grace(exclude = nil)
+    window = Date.current..(Date.current + ORDERING_GRACE_DAYS)
+    group_orders.joins(:order)
+                .where(orders: {state: %w(open finished), pickup: window})
+                .where('orders.starts <= ?', DateTime.now)
+                .reject { |go| go == exclude }.collect(&:price).sum
+  end
+
+  # What a member may still spend on one order. Deposits can take up to a week
+  # to be recorded, so orders arriving within the grace period are presumed
+  # paid for and do not count against each other: this is the available funds
+  # with those orders added back. Only used to decide whether an order may be
+  # saved; the balance shown and the negative-balance emails stay on
+  # get_available_funds.
+  # * exclude (GroupOrder): the order being saved, which always counts in full
+  def ordering_funds(exclude = nil)
+    get_available_funds(exclude) + value_of_orders_in_grace(exclude)
+  end
+
+  # Below the minimum on paper, but still able to order thanks to the grace period.
+  def ordering_grace?
+    return false if FoodsoftConfig[:charge_members_manually]
+    minimum = FoodsoftConfig[:minimum_balance] || 0
+    get_available_funds < minimum && ordering_funds >= minimum
+  end
+
   def financial_transaction_class_balance(klass)
     financial_transactions
       .joins(:financial_transaction_type)

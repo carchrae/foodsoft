@@ -71,6 +71,8 @@ class DashboardSerializer
       value_of_finished_orders: money(@ordergroup.value_of_finished_orders),
       low_credit_threshold: LOW_CREDIT_THRESHOLD,
       credit_ok: available >= LOW_CREDIT_THRESHOLD,
+      # negative, but orders arriving in the next week are not counted for ordering
+      ordering_grace: safely(false) { @ordergroup.ordering_grace? },
       account_updated: @ordergroup.account_updated.try(:iso8601),
       not_enough_apples: safely(false) { @ordergroup.not_enough_apples? },
       urls: {

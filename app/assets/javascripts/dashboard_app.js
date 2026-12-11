@@ -39,6 +39,7 @@
     },
     lowCredit: function (threshold) { return 'Your credit is below ' + threshold + '. Please deposit funds soon or you may not be able to order.'; },
     creditOk: 'Thanks for keeping your account topped up.',
+    creditGrace: 'Credit is negative, but you can still order for now. Orders arriving in the next 7 days are not counted while your payment is recorded.',
     statement: 'Account statement',
     howToPay: 'How to pay',
     updated: function (when) { return 'Last transaction ' + when; },
@@ -448,7 +449,9 @@
       // the ordering page refuses to save below the minimum; reducing is always fine here
       editBalanceOk: function (e) {
         var bal = this.editBalance(e);
-        if (bal == null || bal >= (e.cfg.minimum_balance || 0)) return true;
+        // other unsettled orders arriving in the next week don't count against this one
+        var grace = e.cfg.charge_members_manually ? 0 : ((e.snap.funds || {}).grace_funds || 0);
+        if (bal == null || bal + grace >= (e.cfg.minimum_balance || 0)) return true;
         return orderCost(this.snapArticles(e.snap), e.cfg) <= e.before;
       },
 
@@ -588,7 +591,7 @@
       '      <span class="da-label">{{ cfg.charge_members_manually ? T.accountBalance : T.availableCredit }}</span>' +
       '      <strong class="da-credit-value">{{ money(creditValue) }}</strong>' +
       '      <small class="da-credit-detail">{{ T.balanceLine(money(og.account_balance), og.value_of_open_orders ? money(og.value_of_open_orders) : null, og.value_of_finished_orders ? money(og.value_of_finished_orders) : null) }}</small>' +
-      '      <p class="da-credit-msg">{{ og.credit_ok ? T.creditOk : T.lowCredit(money(og.low_credit_threshold)) }}</p>' +
+      '      <p class="da-credit-msg">{{ og.credit_ok ? T.creditOk : (og.ordering_grace ? T.creditGrace : T.lowCredit(money(og.low_credit_threshold))) }}</p>' +
       '      <div class="da-hero-actions">' +
       '        <a class="da-btn da-btn-small" :href="og.urls.statement">{{ T.statement }}</a>' +
       '        <a class="da-btn da-btn-small" :href="og.urls.payments" v-if="og.urls.payments">{{ T.howToPay }}</a>' +
