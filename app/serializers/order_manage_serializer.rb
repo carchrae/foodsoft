@@ -98,7 +98,9 @@ class OrderManageSerializer
     price = oa.price
     a = oa.article
     unit_quantity = price.unit_quantity.to_i
-    units = oa.units.to_i
+    # received, else billed, else ordered; a split case is received as a fraction
+    # (0.33333 of a case), so this must not be cut down to whole cases
+    units = oa.units.to_f
     {
       id: oa.id,
       article_id: a.id,
@@ -117,13 +119,13 @@ class OrderManageSerializer
       },
       quantity: oa.quantity.to_i,
       tolerance: oa.tolerance.to_i,
-      units: units,
+      units: number(units),
       units_to_order: oa.units_to_order,
       units_billed: oa.units_billed,
       units_received: oa.units_received,
       missing_units: oa.missing_units.to_i,
       # the classic "ordered" scope: something is actually being bought
-      ordered: (oa.units_to_order.to_i > 0 || oa.units_billed.to_i > 0 || oa.units_received.to_i != 0),
+      ordered: (oa.units_to_order.to_f > 0 || oa.units_billed.to_f > 0 || oa.units_received.to_f != 0),
       total_net: money(units * unit_quantity * price.price),
       total_gross: money(units * unit_quantity * price.gross_price),
       lines: oa.group_order_articles.ordered.map { |goa| goa_json(goa, oa) },
@@ -224,6 +226,12 @@ class OrderManageSerializer
     list << {label: I18n.t('shared.order_download_button.fax_txt'), url: @view.order_path(o, format: :txt)} unless o.stockit?
     list << {label: I18n.t('shared.order_download_button.fax_csv'), url: @view.order_path(o, format: :csv)}
     list
+  end
+
+  # a count that may be fractional: whole numbers stay integers in the JSON
+  def number(value)
+    value = value.to_f
+    value == value.to_i ? value.to_i : value.round(5)
   end
 
   def money(value)

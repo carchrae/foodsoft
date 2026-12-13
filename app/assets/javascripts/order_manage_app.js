@@ -77,7 +77,7 @@
     wanted: function (q, t) { return t > 0 ? q + ' + ' + t : String(q); },
     wantedLabel: 'wanted',
     unitsLabel: 'cases',
-    casesOf: function (n, size) { return n + ' × ' + size; },
+    casesOf: function (n, size) { return qty(n) + ' × ' + size; },
     pricesLabel: 'net / gross / supplier',
     full: 'full',
     short: function (n) { return n + ' short'; },
@@ -132,8 +132,8 @@
     savedBy: function (who, when) { return who + ', ' + when; },
     nothingOrdered: 'Nothing ordered.',
     noHouseholds: 'No household ordered this.',
-    caseLine: function (units, size, unit) {
-      return units + (units === 1 ? ' case' : ' cases') + ' ordered, ' + (units * size) + ' × ' + unit + ' in total';
+    caseLine: function (units, size, unit, received) {
+      return qty(units) + (units === 1 ? ' case' : ' cases') + (received ? ' received, ' : ' ordered, ') + qty(units * size) + ' × ' + unit + ' in total';
     },
     addHousehold: 'Add household',
     addHouseholdTitle: function (name) { return 'Give a household ' + name; },
@@ -203,6 +203,9 @@
       return r;
     });
   }
+
+  // a count that may be a split case (0.33333 of a case): at most two decimals
+  function qty(n) { return Math.round((n || 0) * 100) / 100; }
 
   function norm(s) { return (s || '').toString().toLowerCase(); }
 
@@ -360,6 +363,7 @@
     methods: {
       money: function (v) { return money(v, this.cfg.currency_unit); },
       stateOf: articleState,
+      qty: qty,
       stateLabel: function (a) {
         if (this.order && this.order.stockit) return null;
         switch (articleState(a)) {
@@ -396,7 +400,7 @@
         var expected = (a.units || 0) * (a.unit_quantity > 1 ? a.unit_quantity : 1);
         var allocated = this.sumResult(a);
         var diff = Math.round((allocated - expected) * 1000) / 1000;
-        return { expected: expected, allocated: allocated, diff: diff, received: a.units_received != null, ok: Math.abs(diff) < 0.005 };
+        return { expected: qty(expected), allocated: allocated, diff: diff, received: a.units_received != null, ok: Math.abs(diff) < 0.005 };
       },
       allocationText: function (a) {
         var x = this.allocation(a);
@@ -664,7 +668,7 @@
       '            </div>' +
       '            <div class="om-article-figs">' +
       '              <div class="om-fig" v-if="!order.stockit"><span class="om-label">{{ T.wantedLabel }}</span><strong>{{ T.wanted(a.quantity, a.tolerance) }}</strong><small>{{ households(a) }} hh</small></div>' +
-      '              <div class="om-fig"><span class="om-label">{{ order.stockit ? T.stockUnits : T.unitsLabel }}</span><strong>{{ a.units }}</strong><small v-if="a.unit_quantity > 1">{{ T.casesOf(a.units, a.unit_quantity) }}</small></div>' +
+      '              <div class="om-fig"><span class="om-label">{{ order.stockit ? T.stockUnits : T.unitsLabel }}</span><strong>{{ qty(a.units) }}</strong><small v-if="a.unit_quantity > 1">{{ T.casesOf(a.units, a.unit_quantity) }}</small></div>' +
       '              <span class="om-chip" v-if="stateLabel(a)" :class="stateLabel(a).kind">{{ stateLabel(a).text }}</span>' +
       '            </div>' +
       '          </div>' +
@@ -720,7 +724,7 @@
       '        <header class="om-group-head">' +
       '          <div>' +
       '            <h3>{{ a.name }} <span class="om-unit">{{ a.unit }}</span> <span class="om-chip" v-if="stateLabel(a) && !a.ordered" :class="stateLabel(a).kind">{{ stateLabel(a).text }}</span></h3>' +
-      '            <small class="om-muted">{{ money(a.price.fc) }}<template v-if="a.unit_quantity > 1"> · × {{ a.unit_quantity }}</template> · {{ T.caseLine(a.units, a.unit_quantity, a.unit) }}</small>' +
+      '            <small class="om-muted">{{ money(a.price.fc) }}<template v-if="a.unit_quantity > 1"> · × {{ a.unit_quantity }}</template> · {{ T.caseLine(a.units, a.unit_quantity, a.unit, a.units_received != null) }}</small>' +
       '          </div>' +
       '          <div class="om-group-total"><strong>{{ money(sumPrice(a)) }}</strong><small>{{ T.allocated(sumResult(a)) }} · {{ T.ofExpected(allocation(a).expected, allocation(a).received) }}</small>' +
       '            <small class="om-fair is-bad" v-if="!allocation(a).ok">{{ allocationText(a) }}</small>' +
